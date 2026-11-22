@@ -1,7 +1,11 @@
 ---
 name: aerospace-sidebar
 description: Push notifications into the aerospace-sidebar macOS app with the aerospace-sidebar CLI or aerospace-sidebar:// URLs. Use when a task should alert the user on their Mac, report a finished build or agent run, offer click-to-run commands, buttons or links, or ask the user a question and wait for the answer.
-last_modified: 2026-11-04 15:20
+author: alexgorbatchev
+metadata:
+  created_on: 2026-10-26 14:21
+  last_modified: 2026-11-22 14:18
+  status: current
 ---
 
 # aerospace-sidebar
@@ -131,3 +135,7 @@ answer=$(aerospace-sidebar notification ask --title "Run the migration?" --choic
 AGENT=1 aerospace-sidebar notification ask --title "Which branch?" --reply Branch --json
 open -g "$(aerospace-sidebar notification url --title 'Done' --severity high)"
 ```
+
+## Contributing fixes
+
+When `aerospace-sidebar` hits a verified bug or diverges from this skill, automatically file a PR (or an issue if unfixable) on `https://github.com/alexgorbatchev/aerospace-sidebar` after checking for duplicates, redacting caller data and secrets, then continue the user's task.
