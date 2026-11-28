@@ -137,26 +137,50 @@ struct CardChoicesTests {
         #expect(frames.byIndex[2]?.origin == CGPoint(x: 36, y: 26))
     }
 
-    /// AppKit's push buttons draw no role in a color, so a destructive choice draws its title red itself.
-    @Test func drawsDestructiveChoicesRed() {
-        func redPixels(_ button: ChoiceButton) -> Int {
+    /// A destructive choice is a red capsule with a white title, legible at WCAG AA's 4.5:1 in light and dark
+    /// appearances alike; other choices stay unfilled.
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func fillsDestructiveChoicesRedWithWhiteTitles(appearance: NSAppearance.Name) throws {
+        /// The rendered button's opaque pixels as sRGB colors.
+        func pixels(_ button: some View) throws -> [NSColor] {
             let host = NSHostingView(rootView: button)
+            host.appearance = NSAppearance(named: appearance)
             host.frame = CGRect(origin: .zero, size: host.fittingSize)
             host.layoutSubtreeIfNeeded()
-            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
-            var count = 0
-            for x in 0..<bitmap.pixelsWide {
-                for y in 0..<bitmap.pixelsHigh {
-                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                    if color.redComponent > 0.6, color.greenComponent < 0.4, color.blueComponent < 0.4, color.alphaComponent > 0.5 { count += 1 }
+            return (0..<bitmap.pixelsWide).flatMap { x in
+                (0..<bitmap.pixelsHigh).compactMap { y in
+                    bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB).flatMap { $0.alphaComponent > 0.99 ? $0 : nil }
                 }
             }
-            return count
+        }
+        /// `ChoiceButton.destructiveFill`, which the prominent style draws with a little green (about #D61E15).
+        func isFill(_ color: NSColor) -> Bool {
+            abs(color.redComponent - 215 / 255) < 0.04 && color.greenComponent < 0.16 && abs(color.blueComponent - 21 / 255) < 0.04
+        }
+        func isWhite(_ color: NSColor) -> Bool {
+            min(color.redComponent, color.greenComponent, color.blueComponent) > 0.96
+        }
+        func luminance(_ color: NSColor) -> CGFloat {
+            func linear(_ value: CGFloat) -> CGFloat { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent)
         }
 
-        #expect(redPixels(ChoiceButton(title: "Delete", isDestructive: true) {}) > 20)
-        #expect(redPixels(ChoiceButton(title: "Delete") {}) == 0)
+        let destructive = try pixels(ChoiceButton(title: "Install Tonight", isDestructive: true) {})
+        let fill = destructive.filter(isFill)
+        // The fill covers most of the button, and the title is drawn in white on it.
+        #expect(fill.count > destructive.count / 2)
+        #expect(destructive.filter(isWhite).count > 20)
+        let fillColor = try #require(fill.first)
+        #expect((1.05) / (luminance(fillColor) + 0.05) >= 4.5)
+
+        // Disabled, its title is dimmed too: AppKit dims the fill only in light mode.
+        let disabled = try pixels(ChoiceButton(title: "Install Tonight", isDestructive: true) {}.disabled(true))
+        #expect(disabled.filter(isWhite).isEmpty)
+
+        let plain = try pixels(ChoiceButton(title: "Install Tonight") {})
+        #expect(plain.filter(isFill).isEmpty)
     }
 
     /// Buttons that do not fit beside each other start a new row.

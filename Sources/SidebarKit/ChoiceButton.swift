@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One of a macOS notification's choices on its card: a capsule push button that `CardButtonShadow.choice` lifts
-/// under the pointer; a destructive one, such as Delete, draws its title in the system's destructive color.
+/// under the pointer; a destructive one, such as Delete, is filled red with a white title.
 struct ChoiceButton: View {
     let title: String
     var isDestructive = false
@@ -21,17 +21,31 @@ struct ChoiceButton: View {
     }
 
     var body: some View {
-        Button(role: isDestructive ? .destructive : nil, action: action) { label }
-            // A capsule bezel, so the shadow follows its edge.
-            .buttonBorderShape(.capsule)
-            .modifier(CardActionLift(isHovered: isHovered))
+        Group {
+            if isDestructive {
+                Button(role: .destructive, action: action) { label }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Self.destructiveFill)
+            } else {
+                Button(action: action) { label }
+            }
+        }
+        // A capsule bezel, so the shadow follows its edge.
+        .buttonBorderShape(.capsule)
+        .modifier(CardActionLift(isHovered: isHovered))
     }
 
-    /// The title in the configured font, set on the `Text` itself, which AppKit's push buttons require. They draw
-    /// no role in a color of its own, so a destructive title takes the system's red, dimmed while disabled.
+    /// The fill of a destructive choice: Apple's increased-contrast system red (#D70015). The prominent style
+    /// draws it as about #D61E15, against which white text reaches 5.2:1, above WCAG AA's 4.5:1 for text this
+    /// size; the plain system red reaches only 3.6:1.
+    static let destructiveFill = Color(.sRGB, red: 215 / 255, green: 0, blue: 21 / 255)
+
+    /// The title in the configured font, set on the `Text` itself, which AppKit's push buttons require. A
+    /// destructive choice's title is white on its red fill, dimmed while disabled, since AppKit dims the fill
+    /// only in light mode.
     var label: Text {
         let title = Text(title).font(typography.font(.callout))
-        return isDestructive ? title.foregroundStyle(Color.red.opacity(isEnabled ? 1 : 0.5)) : title
+        return isDestructive ? title.foregroundStyle(Color.white.opacity(isEnabled ? 1 : 0.5)) : title
     }
 }
 
