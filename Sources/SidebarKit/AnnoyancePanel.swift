@@ -136,7 +136,6 @@ struct AnnoyanceContent: View {
     let settings: SettingsStore
     let escape: BlackoutEscape
     @State private var hovered = false
-    @Environment(\.typography) private var typography
 
     var body: some View {
         GeometryReader { geometry in
@@ -145,12 +144,7 @@ struct AnnoyanceContent: View {
                     VStack(spacing: 0) {
                         NotificationCard(notification: notification, model: model, isHovered: hovered, hover: { hovered = $0 })
                         if let hint = escape.hint {
-                            Text(hint)
-                                .font(typography.font(.callout))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(.regularMaterial, in: Capsule())
+                            BlackoutEscapeHint(text: hint)
                                 .padding(.top, SidebarView.margin)
                         }
                     }
@@ -164,6 +158,22 @@ struct AnnoyanceContent: View {
         }
         .typography(settings)
         .sidebarTooltips()
+    }
+}
+
+/// What the blackout says about Escape, under the card in the sidebar's typography. A view of its own, because the
+/// `typography` that `AnnoyanceContent` applies reaches only the views inside it, never its own environment.
+struct BlackoutEscapeHint: View {
+    let text: String
+    @Environment(\.typography) private var typography
+
+    var body: some View {
+        Text(text)
+            .font(typography.font(.callout))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(.regularMaterial, in: Capsule())
     }
 }
 

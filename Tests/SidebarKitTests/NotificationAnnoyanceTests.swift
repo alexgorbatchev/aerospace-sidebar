@@ -225,6 +225,27 @@ struct NotificationAnnoyanceTests {
         #expect(model.annoyance.active?.id == second.id)
     }
 
+    /// The Escape hint under the blackout card is set in the configured font, like the card.
+    @Test func escapeHintUsesTheSidebarsFont() throws {
+        var now = Date()
+        let directory = try TemporaryDirectory()
+        let settings = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let font = SidebarSettings.Font(name: "Menlo", size: 18)
+        settings.preview(font: font)
+        let model = SidebarModel(performer: RecordingPerformer(), store: InMemoryStore(), rules: [Rule(source: "Slack", display: .blackout)], now: { now })
+        let controller = SidebarPanelController.forTesting(
+            model: model, settings: settings, targetScreenFrame: { CGRect(x: 0, y: 0, width: 1000, height: 800) }, escapeKey: FakeEscapeKey()
+        )
+        defer { controller.annoyancePanel.stop() }
+        model.add(SidebarNotification(source: "Slack", title: "Alice", receivedAt: now))
+        now += 300
+        try #require(controller.annoyancePanel.timer).fire()
+
+        let content = AnnoyanceContent(model: model, settings: settings, escape: controller.annoyancePanel.escape)
+        let hint = try content.inspect().find(text: "Press Esc to dismiss")
+        #expect(try hint.attributes().font() == Typography(font).font(.callout))
+    }
+
     @Test func escapeHeldByAnotherAppIsSaidAndTriedAgain() throws {
         var now = Date()
         let directory = try TemporaryDirectory()
