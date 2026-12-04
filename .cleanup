@@ -1,0 +1,4 @@
+[clean]
+	path = .build/
+	path = bin/
+	path = dist/
