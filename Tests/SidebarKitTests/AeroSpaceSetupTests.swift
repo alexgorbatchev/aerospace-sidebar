@@ -91,7 +91,7 @@ struct AeroSpaceConfigEditorTests {
         ("[gaps.outer]\ntop = 1\n", "[gaps.outer]\n" + block("0", "[{ monitor.main = 300 }, 0]", prefix: "") + "\ntop = 1\n"),
         // No gaps at all: root keys before the first table.
         ("start-at-login = true\n[mode.main.binding]\n", "start-at-login = true\n" + block("0", "[{ monitor.main = 300 }, 0]", prefix: "gaps.outer.") + "\n[mode.main.binding]\n"),
-    ])
+    ] as [(String, String)])
     func movesRightStripIntoBlock(original: String, expectedPrefix: String) throws {
         let result = try AeroSpaceConfigEditor.apply(to: original, sidebar: Self.right)
 
