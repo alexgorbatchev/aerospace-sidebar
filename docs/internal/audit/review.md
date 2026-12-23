@@ -7,7 +7,7 @@ reviewed_at: 2026-12-23T14:11:34Z
 
 - Findings: critical=0, moderate=1, minor=4
 - Coverage: 96.90% lines, 92.47% functions, 93.98% regions (target: 90%)
-- Test status: pass: 924 tests (49 protocol, 799 app, 76 CLI); the tests that show windows on screen run in CI
+- Test status: pass: 924 tests (49 protocol, 799 app, 76 CLI), locally and in CI; one earlier CI run failed (REV-005)
 
 The first full review covered every source file, the CLI, the `justfile`, both workflows and the documentation. The problems left open are below, and [Issue Lifecycle](#issue-lifecycle) lists what was fixed with it.
 
@@ -45,12 +45,13 @@ The first full review covered every source file, the CLI, the `justfile`, both w
 - Expected behavior: a command that runs far past its usual time is ended and reported like a failed one.
 - Why it matters: the config stops following the sidebar without saying so. No hang has been observed; both tools normally answer in well under a second.
 
-### [REV-005] [minor] A number field was once drawn two lines tall
+### [REV-005] [minor] Text fields in Settings are rarely measured at another font's height
 
-- Location: `Sources/SidebarKit/Settings/SettingsPanes.swift` (`NumberField`)
-- Current behavior: in one of ten captures of Settings › Appearance, the Size field was 40 points tall instead of 24, with its number at the top. The cause is not known. The capture predates giving the arrows an identity per size; the fault did not come back in the captures after it, in two without that change, or in 91 windows opened in a loop.
-- Expected behavior: one line tall, always.
-- Why it matters: the field stays usable; it looks broken until the pane is laid out again.
+- Location: `Sources/SidebarKit/Settings/SettingsPanes.swift` (`NumberField`) and the other text fields of the Settings panes
+- Current behavior: seen twice. In one local capture of Settings › Appearance at 13 points, the Size field was about 38 points tall instead of 24, the height of a field at 26 points, which that window never used but an earlier test in the process had. In one of eleven full CI runs (macOS 26.7.3, Xcode 26.6), every text field kept its 26-point height after a font preview was cancelled, and `arrowsLeaveTheNumberOnItsRowsBaseline` and `previewResizesWindowAndCancelRestoresIt` failed; a rerun of the same commit passed.
+- Expected behavior: a field is as tall as its own font needs.
+- What was tried: about 400 preview cycles locally and on CI, with the panes' scroll view, starting size and arrow sizes each switched off in turn, and eight full suites on CI for this version and for `e188796`. None failed, so neither the cause nor whether this round's changes play a part is established. A measurement reused between windows would explain both cases.
+- Why it matters: the fields stay usable, but a pane can look broken until it is laid out again, and CI can fail without a code change. If those two tests fail together, compare the field heights they report before rerunning.
 
 ## Security Issues
 
@@ -112,7 +113,7 @@ Not applicable: an application and its CLI.
 # Test Results
 
 - Commands run: `just coverage`
-- Result: pass: 924 tests (49 protocol, 799 app, 76 CLI); the tests that show windows on screen run in CI
+- Result: pass: 924 tests (49 protocol, 799 app, 76 CLI), locally and in CI; one earlier CI run failed (REV-005)
 - Failures: none
 
 # Test Coverage
