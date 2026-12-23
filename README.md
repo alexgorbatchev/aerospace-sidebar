@@ -4,7 +4,7 @@
 
 # What It Does
 
-- **Reserved screen strip**: a panel on the right or left edge of the main display that tiled windows never cover, on every Space and over full-screen apps.
+- **Reserved screen strip**: a panel on the right or left edge of the main display that tiled windows never cover, on every desktop Space. It stays out of the way of full-screen apps; only a rule's blackout card covers them.
 - **macOS notifications, kept**: banners are hidden and listed as cards until you deal with them. Clicking a card does what clicking the notification would.
 - **Notification buttons on cards**: Reply, Approve, Delete and other buttons apps put on their notifications work from the card, even after the banner has timed out.
 - **Missed notifications**: notifications that never showed a banner (Focus, Do Not Disturb, banner style None, or sent while the sidebar was not running) are listed too.

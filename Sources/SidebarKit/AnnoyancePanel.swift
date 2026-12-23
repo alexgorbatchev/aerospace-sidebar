@@ -51,6 +51,7 @@ final class AnnoyancePanel {
         self.screenFrame = screenFrame
         self.escapeKey = escapeKey
         panel = panelType.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        // Over full-screen apps too, unlike the sidebar: a blackout has to be answered wherever the user is.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.level = .screenSaver
         panel.hidesOnDeactivate = false

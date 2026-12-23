@@ -225,6 +225,20 @@ struct SidebarPanelControllerTests {
         #expect(!panel.hidesOnDeactivate)
     }
 
+    /// The sidebar and its background leave full-screen apps alone. Leaving `.fullScreenAuxiliary` out is not enough:
+    /// macOS keeps such a window off full-screen Spaces only with `.fullScreenNone`. The blackout covers them.
+    @Test func onlyTheBlackoutShowsOverFullScreenApps() {
+        let controller = SidebarPanelController.forTesting(model: SidebarModel(performer: RecordingPerformer(), store: InMemoryStore()), settings: settings)
+
+        for window in [controller.panel, controller.background.window] {
+            #expect(window.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenNone]))
+            #expect(!window.collectionBehavior.contains(.fullScreenAuxiliary))
+        }
+        let blackout = controller.annoyancePanel.panel.collectionBehavior
+        #expect(blackout.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))
+        #expect(!blackout.contains(.fullScreenNone))
+    }
+
     /// Borderless windows refuse key status unless the panel overrides it; the panel accepts it only for a
     /// click on it, so launching or closing Settings leaves keyboard focus with the frontmost app. Making
     /// the panel key to assert `isKeyWindow` would take the user's keyboard focus from the frontmost app.

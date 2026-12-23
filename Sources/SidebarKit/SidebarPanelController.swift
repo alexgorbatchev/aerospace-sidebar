@@ -20,6 +20,11 @@ public final class SidebarPanelController: NSObject {
     /// level (layer 24, measured on macOS 26.6), so the thumbnail in the bottom corner shows above the sidebar.
     public static let level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
 
+    /// How the sidebar's windows, the panel and its background, take part in Spaces: on every desktop, but never over
+    /// a full-screen app. `.fullScreenNone` has to say so: without it macOS shows a window of an accessory app that
+    /// joins all Spaces over full-screen apps too, with or without `.fullScreenAuxiliary` (measured on macOS 26.6).
+    static let collectionBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenNone, .ignoresCycle]
+
     public let panel: NSPanel
     /// Steps behind System Settings while it is in front.
     let follower: SystemSettingsFollower
@@ -145,7 +150,7 @@ public final class SidebarPanelController: NSObject {
             backing: .buffered,
             defer: false
         )
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        panel.collectionBehavior = Self.collectionBehavior
         panel.hidesOnDeactivate = false
         panel.isMovable = false
         panel.isReleasedWhenClosed = false

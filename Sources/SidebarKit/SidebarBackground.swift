@@ -19,7 +19,7 @@ final class SidebarBackground {
         // alone.
         window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = Self.level
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        window.collectionBehavior = SidebarPanelController.collectionBehavior
         window.hidesOnDeactivate = false
         window.isMovable = false
         window.isReleasedWhenClosed = false
