@@ -87,7 +87,8 @@ final class TestSidebarPanel: SidebarPanel {
 }
 
 extension SettingsWindowController {
-    /// A Settings window in a `TestPanel`, revealing and quitting nothing.
+    /// A Settings window in a `TestPanel`, revealing and quitting nothing. It grows no larger than its screen, so it
+    /// takes a pretend one: CI's display is shorter than some panes.
     static func forTesting(
         store: SettingsStore,
         onboarding: OnboardingModel = .fake(),
@@ -95,7 +96,7 @@ extension SettingsWindowController {
         aeroSpace: AeroSpaceSync,
         fontChooser: FontChooser = FontChooser(),
         workspaceCenter: NotificationCenter = NotificationCenter(),
-        sidebarScreenFrame: @escaping @MainActor () -> CGRect? = SidebarPanelController.primaryScreenVisibleFrame,
+        sidebarScreenFrame: @escaping @MainActor () -> CGRect? = { CGRect(x: 0, y: 0, width: 1920, height: 1200) },
         panelType: TestPanel.Type = TestPanel.self,
         terminate: @escaping @MainActor (Any?) -> Void = { _ in },
         history: @escaping @MainActor () -> [SidebarNotification] = { [] }
