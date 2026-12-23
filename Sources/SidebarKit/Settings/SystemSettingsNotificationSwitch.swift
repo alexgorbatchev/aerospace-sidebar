@@ -74,7 +74,7 @@ public struct SystemSettingsNotificationSwitch: AppNotificationSwitching {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: systemSettingsBundleIdentifier).first else {
             return []
         }
-        return SystemAccessibility().windows(ofProcess: app.processIdentifier)
+        return SystemAccessibility().windows(ofProcess: app.processIdentifier) ?? []
     }
 
     public func allowNotifications(bundleIdentifier: String, name: String) async -> AppNotificationSwitchResult {

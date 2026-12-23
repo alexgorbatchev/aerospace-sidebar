@@ -10,7 +10,8 @@ public protocol AccessibilityPlatform {
     func isTrusted() -> Bool
     func notificationCenterPID() -> pid_t?
     func application(ofProcess pid: pid_t) -> (any AccessibilityElement)?
-    func windows(ofProcess pid: pid_t) -> [any AccessibilityElement]
+    /// The process's windows; nil when it did not answer, as NotificationCenter may not for seconds after a wake.
+    func windows(ofProcess pid: pid_t) -> [any AccessibilityElement]?
     /// Calls `handler` with each element NotificationCenter reports as created or changed.
     /// Returns a token that keeps the observation alive, or nil when it cannot be set up.
     func observe(process pid: pid_t, handler: @escaping @MainActor (any AccessibilityElement) -> Void) -> AnyObject?
@@ -164,7 +165,7 @@ public final class NotificationCenterMonitor {
         stopSweeping()
         stopOpeningHistory()
         if let attachedPID {
-            interceptor.restore(platform.windows(ofProcess: attachedPID))
+            interceptor.restore(windows(ofProcess: attachedPID))
         }
         attachedPID = nil
         if wasRunning {
@@ -216,7 +217,8 @@ public final class NotificationCenterMonitor {
     @discardableResult
     private func sweep() -> SystemNotificationInterceptor.Outcome {
         guard let attachedPID else { return .settled }
-        let windows = platform.windows(ofProcess: attachedPID)
+        // Sweeping no windows would mean every notification left, and drop those the sidebar keeps hidden.
+        guard let windows = platform.windows(ofProcess: attachedPID) else { return .pending }
         let application = platform.application(ofProcess: attachedPID)
         if labelsPending {
             readLabels(from: application)
@@ -226,6 +228,11 @@ public final class NotificationCenterMonitor {
             return .settled
         }
         return interceptor.sweep(windows: windows, application: application)
+    }
+
+    /// NotificationCenter's windows, none while it does not answer.
+    private func windows(ofProcess pid: pid_t) -> [any AccessibilityElement] {
+        platform.windows(ofProcess: pid) ?? []
     }
 
     private func stopSweeping() {
@@ -290,15 +297,18 @@ public final class NotificationCenterMonitor {
             scheduleReattach()
             return
         }
-        observation = platform.observe(process: pid) { [weak self] _ in
-            self?.notificationCenterChanged()
-        }
-        guard observation != nil else {
+        guard let observation = platform.observe(process: pid, handler: { [weak self] _ in self?.notificationCenterChanged() }) else {
             SystemNotificationInterceptor.logger.error("Cannot observe NotificationCenter (pid \(pid, privacy: .public))")
-            onStatus(.notificationCenterUnavailable)
+            // The observation of a process attached to before, such as one slow to answer after a wake, still
+            // reports its events until another attempt replaces it.
+            if self.observation == nil || attachedPID != pid {
+                detach()
+                onStatus(.notificationCenterUnavailable)
+            }
             scheduleReattach()
             return
         }
+        self.observation = observation
         exitWatch = platform.watchExit(of: pid) { [weak self] in
             self?.notificationCenterExited(pid: pid)
         }
@@ -308,7 +318,7 @@ public final class NotificationCenterMonitor {
         SystemNotificationInterceptor.logger.info("Attached to NotificationCenter (pid \(pid, privacy: .public))")
         attachedPID = pid
         readLabels(from: platform.application(ofProcess: pid))
-        interceptor.restore(platform.windows(ofProcess: pid))
+        interceptor.restore(windows(ofProcess: pid))
         notificationCenterChanged()
         onStatus(.active)
     }
@@ -342,7 +352,7 @@ extension NotificationCenterMonitor: NativeNotificationControlling {
         completion: @escaping @MainActor (Bool) -> Void
     ) {
         guard let attachedPID else { return completion(false) }
-        switch interceptor.perform(action, on: identifiers, in: platform.windows(ofProcess: attachedPID)) {
+        switch interceptor.perform(action, on: identifiers, in: windows(ofProcess: attachedPID)) {
         case .performed: return completion(true)
         case .refused: return completion(false)
         case .absent: break
@@ -381,7 +391,7 @@ extension NotificationCenterMonitor: NativeNotificationControlling {
     func stepHistory() {
         guard let attachedPID else { return stopOpeningHistory() }
         let working = historyOpener.step(
-            windows: platform.windows(ofProcess: attachedPID),
+            windows: windows(ofProcess: attachedPID),
             application: platform.application(ofProcess: attachedPID),
             clock: platform.menuBarClock()
         )
@@ -394,13 +404,14 @@ extension NotificationCenterMonitor: NativeNotificationControlling {
         historyTimer?.invalidate()
         historyTimer = nil
     }
+
     /// Stops stepping, and abandons the history requests, waiting ones included. While NotificationCenter is
     /// attached, the panel the running request opened is closed, so that a stop, which moves NotificationCenter's
     /// windows back on screen, does not leave it open there.
     private func stopOpeningHistory() {
         stopSteppingHistory()
         historyOpener.cancel(
-            windows: attachedPID.map { platform.windows(ofProcess: $0) } ?? [],
+            windows: attachedPID.map { windows(ofProcess: $0) } ?? [],
             application: attachedPID.flatMap { platform.application(ofProcess: $0) },
             clock: platform.menuBarClock()
         )
@@ -426,9 +437,12 @@ public struct SystemAccessibility: AccessibilityPlatform {
         AXElement(AXUIElementCreateApplication(pid))
     }
 
-    public func windows(ofProcess pid: pid_t) -> [any AccessibilityElement] {
-        let windows = AXElement(AXUIElementCreateApplication(pid)).attribute(kAXWindowsAttribute) as? [AXUIElement]
-        return windows?.map(AXElement.init) ?? []
+    public func windows(ofProcess pid: pid_t) -> [any AccessibilityElement]? {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
+        // The call timed out, or the process is gone, which its exit reports.
+        guard error != .cannotComplete else { return nil }
+        return (value as? [AXUIElement])?.map(AXElement.init) ?? []
     }
 
     public func observe(
@@ -444,7 +458,6 @@ public struct SystemAccessibility: AccessibilityPlatform {
     public func watchExit(of pid: pid_t, handler: @escaping @MainActor () -> Void) -> AnyObject? {
         ProcessExitWatch(pid: pid, handler: handler)
     }
-
 
     /// Control Center hosts the clock on macOS 26; later versions moved it to the menu bar agent, under a
     /// group without actions (OmniWM, dwarvesf/hidden), so it is looked for one level down too.
@@ -492,6 +505,10 @@ final class ProcessExitWatch {
 /// Owns an `AXObserver` on an application element and its run loop source.
 @MainActor
 final class AXNotificationObservation {
+    /// Errors that leave the notification unreported: the process did not answer in time, is gone, or the Accessibility
+    /// permission is missing. One the element does not support is left out, and the others still report.
+    private static let failures: Set<AXError> = [.cannotComplete, .invalidUIElement, .apiDisabled]
+
     /// Every banner and alert reports a layout change; `kAXFocusedWindowChanged` reports the history panel
     /// opening and closing (vorssaint-utils). `kAXWindowMoved` reports NotificationCenter moving its window
     /// back to the origin as the panel closes (measured on macOS 26.6), so the window is hidden again at once
@@ -505,10 +522,19 @@ final class AXNotificationObservation {
         kAXWindowMovedNotification,
     ]
 
+    typealias AddNotification = @MainActor (AXObserver, AXUIElement, CFString, UnsafeMutableRawPointer?) -> AXError
+
     private let observer: AXObserver
     private let handler: @MainActor (any AccessibilityElement) -> Void
 
-    init?(pid: pid_t, handler: @escaping @MainActor (any AccessibilityElement) -> Void) {
+    /// Nil when the process does not take the notifications, as NotificationCenter while it is slow to answer after a
+    /// wake: an observer without them would report nothing.
+    /// - Parameter add: Asks for one notification; `AXObserverAddNotification` outside tests.
+    init?(
+        pid: pid_t,
+        add: AddNotification = { AXObserverAddNotification($0, $1, $2, $3) },
+        handler: @escaping @MainActor (any AccessibilityElement) -> Void
+    ) {
         var observer: AXObserver?
         let callback: AXObserverCallback = { _, element, _, context in
             guard let context else { return }
@@ -521,7 +547,11 @@ final class AXNotificationObservation {
         let application = AXUIElementCreateApplication(pid)
         let context = Unmanaged.passUnretained(self).toOpaque()
         for notification in Self.notifications {
-            AXObserverAddNotification(observer, application, notification as CFString, context)
+            let error = add(observer, application, notification as CFString, context)
+            guard !Self.failures.contains(error) else {
+                SystemNotificationInterceptor.logger.error("Cannot observe \(notification, privacy: .public): \(error.rawValue, privacy: .public)")
+                return nil
+            }
         }
         // The common modes keep events flowing while a menu or another modal loop runs (SignalLadder).
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)

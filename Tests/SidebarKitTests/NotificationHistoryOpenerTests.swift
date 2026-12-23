@@ -714,6 +714,35 @@ struct NotificationHistoryOpenerTests {
         #expect(history.outcomes == [.refused, .refused])
     }
 
+    /// A press the clock refuses may have reached it all the same: a panel that opens after the request ended is
+    /// hidden and closed, not left on screen.
+    @Test func closesAPanelThatOpensAfterARefusedPress() {
+        let history = History()
+        _ = history.start(["b"])
+        history.clock.actionSucceeds = false
+        #expect(!history.step())
+        #expect(history.outcomes == [.refused])
+
+        history.clock.actionSucceeds = true
+        history.openPanel(FakeElement.banner(id: "b"))
+        #expect(history.adoptLatePanel())
+        history.step()
+
+        #expect(history.windows[0].position == SystemNotificationInterceptor.offScreen)
+        #expect(history.clock.performed == [kAXPressAction, kAXPressAction])
+    }
+
+    /// Without a clock nothing was pressed, so a panel that opens later is the user's.
+    @Test func leavesAPanelAloneThatOpensAfterNoPress() {
+        let history = History()
+        _ = history.start(["b"])
+        history.step(hasClock: false)
+
+        history.openPanel(FakeElement.banner(id: "b"))
+
+        #expect(!history.adoptLatePanel())
+    }
+
     /// A panel the user opened is used as it is: neither moved nor closed.
     @Test func leavesAPanelTheUserOpenedAlone() {
         let history = History()

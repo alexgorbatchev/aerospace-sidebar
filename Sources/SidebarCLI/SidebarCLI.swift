@@ -70,9 +70,10 @@ public enum SidebarCLI {
             // Agent help is never wrapped; human help wraps at the width the command tree is trimmed to.
             var message = RootCommand.fullMessage(for: error, columns: agent ? Int(Int32.max) : context.helpWidth)
             if !message.hasSuffix("\n") { message += "\n" }
-            // Help screens are the only successful parser exits besides ArgumentParser's JSON dump,
-            // which must stay valid JSON.
-            if status == 0, agent, !arguments.contains("--experimental-dump-help") {
+            // Help screens are the only successful parser exits besides ArgumentParser's JSON dump, which must stay
+            // valid JSON, and its completion scripts, which a shell runs.
+            let isForPrograms = arguments.contains { $0 == "--experimental-dump-help" || $0.hasPrefix("--generate-completion-script") }
+            if status == 0, agent, !isForPrograms {
                 message = agentAlert + message
             }
             return (message, status)
@@ -82,7 +83,7 @@ public enum SidebarCLI {
     private static func humanDescription(_ error: CLIError, _ context: CLIContext) -> String {
         switch error {
         case .appNotInstalled:
-            "The sidebar app is not installed. Build and launch it once with `just run`."
+            "The sidebar app is not installed. Get it from https://github.com/alexgorbatchev/aerospace-sidebar/releases/latest and open it once."
         case .appDidNotStart:
             "The sidebar app did not start in time. Launch it and try again."
         case .launchFailed(let reason):

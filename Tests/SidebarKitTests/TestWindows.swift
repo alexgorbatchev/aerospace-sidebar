@@ -65,7 +65,7 @@ extension NSUserInterfaceItemIdentifier {
 /// which a titled window ordered in would move from the frontmost app to the test process, and its
 /// transparency keeps it out of sight and lets clicks through to the windows below. AppKit still reports
 /// it as visible, and it keeps its frame, level and ordering.
-final class TestPanel: NSPanel {
+class TestPanel: NSPanel {
     override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
         alphaValue = 0
@@ -96,12 +96,13 @@ extension SettingsWindowController {
         fontChooser: FontChooser = FontChooser(),
         workspaceCenter: NotificationCenter = NotificationCenter(),
         sidebarScreenFrame: @escaping @MainActor () -> CGRect? = SidebarPanelController.primaryScreenVisibleFrame,
+        panelType: TestPanel.Type = TestPanel.self,
         terminate: @escaping @MainActor (Any?) -> Void = { _ in },
         history: @escaping @MainActor () -> [SidebarNotification] = { [] }
     ) -> SettingsWindowController {
         SettingsWindowController(
             store: store, onboarding: onboarding, appNotifications: appNotifications, aeroSpace: aeroSpace,
-            fontChooser: fontChooser, workspaceCenter: workspaceCenter, sidebarScreenFrame: sidebarScreenFrame, panelType: TestPanel.self,
+            fontChooser: fontChooser, workspaceCenter: workspaceCenter, sidebarScreenFrame: sidebarScreenFrame, panelType: panelType,
             history: history, reveal: { _ in }, terminate: terminate
         )
     }

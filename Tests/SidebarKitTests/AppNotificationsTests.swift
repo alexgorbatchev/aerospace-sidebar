@@ -266,6 +266,24 @@ struct AppNotificationsModelTests {
         #expect(model.notificationsAreOff(for: "com.vivaldi.Vivaldi"))
     }
 
+    /// Settings can be the one to find out that the settings open now, before the next try is due; switches that
+    /// flip afterwards still reach the cards.
+    @Test func followsSwitchesOnceSettingsReadsThem() async throws {
+        let model = model(received: [], retryInterval: .seconds(600))
+        model.start()
+        defer { model.stop() }
+        try fixture.write(["com.vivaldi.Vivaldi": false])
+        model.refresh()
+        #expect(model.notificationsAreOff(for: "com.vivaldi.Vivaldi"))
+
+        try fixture.write(["com.vivaldi.Vivaldi": true])
+        for _ in 0..<300 where model.notificationsAreOff(for: "com.vivaldi.Vivaldi") {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(!model.notificationsAreOff(for: "com.vivaldi.Vivaldi"))
+    }
+
     @Test(arguments: [
         (AppNotificationSwitchResult.switchedOn, "Switched on notifications from Slack; its cards open their notifications."),
         (.alreadyOn, "Notifications from Slack are on."),

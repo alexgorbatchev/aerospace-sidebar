@@ -32,9 +32,19 @@ public final class OnboardingModel {
     }
 
     public func refresh() {
-        accessibilityGranted = permissions.state(of: .accessibility) == .granted
-        fullDiskAccess = permissions.state(of: .fullDiskAccess)
-        loginItem = loginItems.status
+        let accessibilityGranted = permissions.state(of: .accessibility) == .granted
+        let fullDiskAccess = permissions.state(of: .fullDiskAccess)
+        let loginItem = loginItems.status
+        guard accessibilityGranted != self.accessibilityGranted || fullDiskAccess != self.fullDiskAccess || loginItem != self.loginItem else { return }
+        self.accessibilityGranted = accessibilityGranted
+        self.fullDiskAccess = fullDiskAccess
+        self.loginItem = loginItem
+        // It told what the last action left, such as a permission removed before it was granted again.
+        message = nil
+    }
+
+    public func clearMessage() {
+        message = nil
     }
 
     /// Removes any stale permission entry, then opens System Settings with PermissionFlow's drag panel.
@@ -44,6 +54,8 @@ public final class OnboardingModel {
         guard await remove(pane) else { return }
         permissions.authorize(pane, from: sourceFrame)
         refresh()
+        // The step only removed the old entry to add a new one.
+        message = nil
     }
 
     /// Takes AerospaceSidebar off the Accessibility list, for example after an update macOS no longer
@@ -69,10 +81,10 @@ public final class OnboardingModel {
         default: pane.rawValue
         }
         let result = await permissions.reset(pane)
+        refresh()
         message = result.status == 0
             ? "Removed AerospaceSidebar from \(name)."
             : "Cannot remove AerospaceSidebar from \(name): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
-        refresh()
         onPermissionsChanged()
         return result.status == 0
     }
@@ -80,23 +92,25 @@ public final class OnboardingModel {
     public func addLoginItem() {
         do {
             try loginItems.register()
+            refresh()
             message = loginItems.status == .requiresApproval
                 ? "Allow AerospaceSidebar in System Settings › General › Login Items."
                 : "AerospaceSidebar opens at login."
         } catch {
+            refresh()
             message = "Cannot add the login item: \(error.localizedDescription)"
         }
-        refresh()
     }
 
     public func removeLoginItem() {
         do {
             try loginItems.unregister()
+            refresh()
             message = "AerospaceSidebar no longer opens at login."
         } catch {
+            refresh()
             message = "Cannot remove the login item: \(error.localizedDescription)"
         }
-        refresh()
     }
 
     public func openLoginItemsSettings() {

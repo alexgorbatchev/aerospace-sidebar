@@ -96,8 +96,22 @@ public struct AeroSpaceSetup: Sendable {
         } catch AeroSpaceConfig.Error.notFound {
             return .notFound
         } catch {
-            return .unreadable(String(describing: error))
+            return .unreadable(Self.describe(error))
         }
+    }
+
+    /// The TOML to add by hand: the gaps the config has now with `sidebar`'s strip reserved, and the float rule
+    /// unless the config has it. Without a config that parses, the other gaps are 0.
+    public func snippet(for sidebar: SidebarSettings.Sidebar) -> String {
+        let text = (try? AeroSpaceConfig.locate(home: home, environment: environment)).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        return AeroSpaceConfigEditor.snippet(for: sidebar, addingTo: text ?? "")
+    }
+
+    /// `error` in words: which configs are in each other's way, or what the system says about a file.
+    static func describe(_ error: any Error) -> String {
+        guard case .ambiguous(let urls) = error as? AeroSpaceConfig.Error else { return error.localizedDescription }
+        let paths = urls.map { ($0.path as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
+        return "AeroSpace finds more than one config, \(paths); keep one."
     }
 
     /// Edits the config to reserve `sidebar`'s strip, checks it with `aerospace reload-config --dry-run` before
@@ -115,7 +129,7 @@ public struct AeroSpaceSetup: Sendable {
         } catch .notFound {
             throw .notFound
         } catch {
-            throw .io(String(describing: error))
+            throw .io(Self.describe(error))
         }
         // A config the editor cannot change is refused before AeroSpace is asked about it.
         _ = try edit(url, sidebar: sidebar, rewritingBlock: rewritingBlock)
@@ -135,7 +149,7 @@ public struct AeroSpaceSetup: Sendable {
             }
             try edited.write(to: url, atomically: true, encoding: .utf8)
         } catch {
-            throw .io(String(describing: error))
+            throw .io(Self.describe(error))
         }
 
         guard let before else { return .updatedWhileStopped(backup: backup) }
@@ -162,7 +176,7 @@ public struct AeroSpaceSetup: Sendable {
         do {
             original = try String(contentsOf: url, encoding: .utf8)
         } catch {
-            throw .io(String(describing: error))
+            throw .io(Self.describe(error))
         }
         do {
             return (original, try AeroSpaceConfigEditor.apply(to: original, sidebar: sidebar, rewritingBlock: rewritingBlock))

@@ -37,6 +37,9 @@ public final class SettingsEditor {
     /// The settings `draft` started from: a group that differs from it holds edits, and the others follow the
     /// store.
     @ObservationIgnored private var start: SidebarSettings
+    /// The settings a failed save applied without writing them. The store differs from `start` by them, which is no
+    /// change to the file.
+    @ObservationIgnored private var unwritten: SidebarSettings?
 
     public init(store: SettingsStore) {
         self.store = store
@@ -44,9 +47,6 @@ public final class SettingsEditor {
         start = store.settings
         store.observe { [weak self] settings in self?.follow(settings) }
     }
-
-    /// Whether the draft holds edits that are not saved.
-    public var isDirty: Bool { draft != start }
 
     /// `appsLeftToMacOS` as comma-separated text.
     public var appsLeftToMacOSText: String {
@@ -59,9 +59,12 @@ public final class SettingsEditor {
         }
     }
 
+    /// Discards the edits, also those of a save that failed, which apply already.
     public func revert() {
+        store.discardUnsaved()
         start = store.settings
         draft = store.settings
+        unwritten = nil
         problem = nil
         replacedLoadError = nil
     }
@@ -75,19 +78,22 @@ public final class SettingsEditor {
             return false
         }
         let fontName = draft.font.name.trimmingCharacters(in: .whitespaces)
-        if !fontName.isEmpty {
+        if fontName.isEmpty {
+            draft.font.name = ""
+        } else if fontName != start.font.name {
+            // A font that was not installed before the edits, as on another Mac sharing the file, keeps no other
+            // setting from being saved.
             guard let family = Typography.installedFamily(named: fontName) else {
                 problem = "No installed font family is named “\(fontName)”."
                 return false
             }
             draft.font.name = family
-        } else {
-            draft.font.name = ""
         }
         var updated = store.settings
         var changedInFile: [SettingsGroup] = []
         for group in Self.groups where !group.isEqual(draft, start) {
-            if !group.isEqual(updated, start), !group.isEqual(updated, draft) {
+            let isUnwritten = unwritten.map { group.isEqual(updated, $0) } ?? false
+            if !group.isEqual(updated, start), !group.isEqual(updated, draft), !isUnwritten {
                 // Appearance holds two tables: the font and the background.
                 if !changedInFile.contains(group.settingsGroup) {
                     changedInFile.append(group.settingsGroup)
@@ -108,12 +114,14 @@ public final class SettingsEditor {
         }
         store.update { $0 = updated }
         if let error = store.saveError {
+            unwritten = updated
             problem = "Couldn't save settings: \(error)"
             return false
         }
         store.preview(font: nil)
         store.preview(background: nil)
         start = store.settings
+        unwritten = nil
         problem = nil
         replacedLoadError = nil
         return true

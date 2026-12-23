@@ -100,8 +100,11 @@ struct NotificationDatabaseTests {
         try fixture.insert(title: "Undelivered", delivered: nil)
         try fixture.insert(title: "Unset", delivered: Date(timeIntervalSinceReferenceDate: 0))
         try fixture.insert(title: "", body: "", delivered: start + 30)
+        try fixture.insert(title: "", subtitle: "Only a subtitle", body: "", delivered: start + 21)
         try fixture.insert(delivered: start + 30, data: Data("not a property list".utf8))
 
+        let subtitled = try fixture.database.notifications(deliveredAfter: start + 20, by: now)
+        #expect(subtitled.map(\.subtitle) == ["Only a subtitle"])
         #expect(try fixture.database.notifications(deliveredAfter: start, by: now) == [
             DeliveredNotification(
                 identifier: new.uuidString, bundleIdentifier: "com.apple.scripteditor2",
@@ -111,9 +114,9 @@ struct NotificationDatabaseTests {
                 identifier: later.uuidString, bundleIdentifier: "com.example.missing",
                 title: "Later", subtitle: "", body: "Body", deliveredAt: start + 20
             ),
-        ])
-        #expect(try fixture.database.notifications(deliveredAfter: .distantPast, by: now).map(\.title) == ["Old", "New", "Later"])
-        let due = try fixture.database.notifications(deliveredAfter: start + 20, by: now.addingTimeInterval(60))
+        ] + subtitled)
+        #expect(try fixture.database.notifications(deliveredAfter: .distantPast, by: now).map(\.title) == ["Old", "New", "Later", ""])
+        let due = try fixture.database.notifications(deliveredAfter: start + 21, by: now.addingTimeInterval(60))
         #expect(due.map(\.identifier) == [scheduled.uuidString])
         #expect(try fixture.database.latestDelivery(by: now) == start + 30)
         #expect(try fixture.database.latestDelivery(by: now.addingTimeInterval(60)) == now.addingTimeInterval(60))

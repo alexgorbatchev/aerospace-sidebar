@@ -22,10 +22,12 @@ public struct SettingsFile: Sendable {
         self.init(url: configHome.appendingPathComponent("aerospace-sidebar/config.toml"))
     }
 
+    public var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
+
     /// The defaults when the file does not exist.
     /// - Throws: When the file cannot be read or holds invalid settings.
     public func load() throws -> SidebarSettings {
-        guard FileManager.default.fileExists(atPath: url.path) else { return SidebarSettings() }
+        guard exists else { return SidebarSettings() }
         return try TOMLDecoder().decode(SidebarSettings.self, from: String(contentsOf: url, encoding: .utf8))
     }
 

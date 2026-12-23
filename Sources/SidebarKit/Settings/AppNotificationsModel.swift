@@ -89,11 +89,17 @@ public final class AppNotificationsModel {
     /// Reads the settings and reads them again whenever usernoted writes them, as when a switch flips in System
     /// Settings, or every `retryInterval` while they cannot be read.
     public func start() {
+        retry?.cancel()
+        retry = nil
+        watch()
+        read()
+    }
+
+    private func watch() {
         watcher?.stop()
         let watcher = FileWatcher(url: preferences.url, delay: .milliseconds(200)) { [weak self] in self?.read() }
         watcher.start()
         self.watcher = watcher
-        read()
     }
 
     public func stop() {
@@ -196,14 +202,16 @@ public final class AppNotificationsModel {
         }
         // Reading them again unchanged would redraw every card for nothing.
         if apps != switches { switches = apps }
+        // Access may have come with a new file the watcher could not open before. Whichever read finds that out,
+        // the retry or one Settings asked for, watches it.
+        if apps != nil, retry != nil { watch() }
         retry?.cancel()
         retry = nil
         if apps == nil, watcher != nil {
             retry = Task { [weak self, retryInterval] in
                 try? await Task.sleep(for: retryInterval)
                 guard !Task.isCancelled else { return }
-                // Access may have come with a new file the watcher could not open before.
-                self?.start()
+                self?.read()
             }
         }
         return apps

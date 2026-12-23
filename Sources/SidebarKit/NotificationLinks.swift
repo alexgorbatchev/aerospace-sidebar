@@ -1,5 +1,4 @@
 import Foundation
-import os
 import SwiftUI
 
 /// Web links in notification text, which cards make clickable. Only links written out with `http://` or
@@ -11,27 +10,12 @@ enum NotificationLinks {
 
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
-    /// More texts than the list ever shows (`max_count` cards with a body each); past it the cache starts over.
-    static let cacheLimit = 512
-    /// Texts already searched, with their links. A card evaluates its body whenever the list does, on every hover
-    /// change for one, and `NSDataDetector` takes long enough that searching every visible card's body each time kept
-    /// the sidebar busy.
-    static let found = OSAllocatedUnfairLock(initialState: [String: [(range: NSRange, url: URL)]]())
+    /// Texts already searched, with their links: `NSDataDetector` is slow.
+    static let found = TextCache<[(range: NSRange, url: URL)]>()
 
-    /// The web links in `text`, in order, with where each is written. Each text is searched once while it stays among
-    /// the last `cacheLimit` searched.
+    /// The web links in `text`, in order, with where each is written.
     static func links(in text: String) -> [(range: NSRange, url: URL)] {
-        if let links = found.withLock({ $0[text] }) {
-            return links
-        }
-        let links = search(text)
-        found.withLock { found in
-            if found.count >= cacheLimit {
-                found.removeAll(keepingCapacity: true)
-            }
-            found[text] = links
-        }
-        return links
+        found.value(for: text, make: search)
     }
 
     /// Whether `url` is a web link a card may open: `http` or `https`, with a host.

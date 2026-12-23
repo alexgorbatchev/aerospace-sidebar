@@ -18,6 +18,8 @@ enum SettingsMetrics {
     /// grid then measures rows at one width and draws them at another, unevening the spacing.
     static let fieldWidth: CGFloat = 320
     static let numberFieldWidth: CGFloat = 80
+    /// A file's path shows whole up to this width, which leaves room for the longest label and Show in Finder.
+    static let pathWidth: CGFloat = 250
     /// Height of the list of rules.
     static let ruleListHeight: CGFloat = 120
     /// Side of a list's add and remove buttons, in multiples of the font size.
@@ -48,20 +50,26 @@ struct SettingsPage<Content: View>: View {
     var body: some View {
         let width = SettingsMetrics.paneWidth * typography.scale
         VStack(spacing: 0) {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: SettingsMetrics.columnSpacing, verticalSpacing: SettingsMetrics.rowSpacing) {
-                content()
+            // Only a window capped at its screen (`SettingsWindowController.sizeWindow`) is smaller than the grid.
+            ScrollView([.horizontal, .vertical]) {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: SettingsMetrics.columnSpacing, verticalSpacing: SettingsMetrics.rowSpacing) {
+                    content()
+                }
+                // Offered more height than its rows measured, a grid spreads the extra between them; keep it below.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(SettingsMetrics.paneMargin)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { gridHeight = $0 }
+                .frame(width: width, alignment: .topLeading)
             }
-            // Offered more height than its rows measured, a grid spreads the extra between them; keep it below.
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(SettingsMetrics.paneMargin)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { gridHeight = $0 }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+            .defaultScrollAnchor(.topLeading, for: .alignment)
+            .frame(maxHeight: .infinity)
             if let buttonBar {
                 buttonBar
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonBarHeight = $0 }
             }
         }
-        .frame(width: width)
+        .frame(maxWidth: width)
         .onChange(of: CGSize(width: width, height: gridHeight + buttonBarHeight), initial: true) { _, size in
             reportPaneSize(size)
         }
@@ -190,9 +198,11 @@ struct SettingsButtonBar: View {
                     editor.revert()
                     close()
                 }
+                .keyboardShortcut(.cancelAction)
                 Button("Save", font: typography.font(.body)) {
                     if editor.save() { close() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, SettingsMetrics.paneMargin)
             .padding(.vertical, SettingsMetrics.buttonBarSpacing)

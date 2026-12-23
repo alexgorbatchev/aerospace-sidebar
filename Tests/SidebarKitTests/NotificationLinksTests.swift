@@ -13,21 +13,29 @@ struct NotificationLinksTests {
         #expect(urls == ["https://ci.example.com/runs/42?tab=log", "HTTP://example.org/guide"])
     }
 
-    /// A text is searched once: a card's body runs again on every hover change and scroll phase, and a later search
-    /// uses what the first one found. The cache never holds more than `cacheLimit` texts.
+    /// A card's body runs again on every hover change, so a later search uses what the first one found.
     @Test func searchesEachTextOnce() {
         let text = "Deploy \(UUID()) at https://ci.example.com/runs/42"
         #expect(NotificationLinks.links(in: text).map(\.url.absoluteString) == ["https://ci.example.com/runs/42"])
 
-        // What a search found stands for the text until the cache starts over.
-        NotificationLinks.found.withLock { $0[text] = [] }
-        #expect(NotificationLinks.links(in: text).isEmpty)
+        #expect(NotificationLinks.found.value(for: text) { _ in [] }.map(\.url.absoluteString) == ["https://ci.example.com/runs/42"])
+    }
 
-        for index in 0...NotificationLinks.cacheLimit {
-            _ = NotificationLinks.links(in: "Filler \(index) \(UUID())")
+    /// A text's value is made once until the cache, which never holds more than its limit, starts over.
+    @Test func cachesAValuePerText() {
+        let cache = TextCache<Int>(limit: 2)
+        var made = 0
+        func value(_ text: String) -> Int {
+            cache.value(for: text) { made += 1; return $0.count }
         }
-        #expect(NotificationLinks.found.withLock { $0.count } <= NotificationLinks.cacheLimit)
-        #expect(NotificationLinks.links(in: text).map(\.url.absoluteString) == ["https://ci.example.com/runs/42"])
+
+        let values: [Int] = [value("a"), value("a"), value("bb")]
+        #expect(values == [1, 1, 2])
+        #expect(made == 2)
+        #expect(value("ccc") == 3)
+        #expect(cache.count == 1)
+        #expect(value("a") == 1)
+        #expect(made == 4)
     }
 
     /// Other schemes could launch apps, and bare names are not meant as links.

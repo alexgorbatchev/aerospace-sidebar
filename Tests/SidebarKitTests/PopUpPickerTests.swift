@@ -42,6 +42,15 @@ struct PopUpPickerTests {
         #expect(button.itemArray.map { $0.isSeparatorItem ? "—" : $0.title } == ["Low", "Normal", "—", "High"])
     }
 
+    /// The bezel grows with the font instead of letting a large title run over its edges.
+    @Test func bezelHoldsALargeTitle() throws {
+        let large = NSFont.systemFont(ofSize: 32)
+        var picker = picker
+        picker = PopUpPicker(title: picker.title, options: picker.options, selection: picker.$selection, font: large)
+
+        #expect(try button(picker).intrinsicContentSize.height >= large.ascender - large.descender)
+    }
+
     @Test func showsAndChangesTheSelection() throws {
         let button = try button(picker)
         #expect(button.titleOfSelectedItem == "Normal")

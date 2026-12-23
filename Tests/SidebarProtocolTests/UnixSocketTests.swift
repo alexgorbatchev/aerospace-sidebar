@@ -16,7 +16,7 @@ struct UnixSocketTests {
             try UnixSocket.writeAll(JSONEncoder().encode(ControlResponse(error: nil)), to: connection)
             return request
         }
-        let response = try await UnixSocket.exchange(.pushNotification(payload), path: path)
+        let response = try await UnixSocket.send(.pushNotification(payload), path: path).response
 
         #expect(response == ControlResponse(error: nil))
         #expect(try await served == .pushNotification(payload))
@@ -106,11 +106,11 @@ struct UnixSocketTests {
         async let accepted = onBlockingQueue { accept(listener, nil, nil) }
 
         await #expect(throws: ExchangeError.noReply(SocketError("read", code: EAGAIN).description)) {
-            try await UnixSocket.exchange(
+            try await UnixSocket.send(
                 .pushNotification(NotificationPayload(title: "t")),
                 path: path,
                 timeout: timeval(tv_sec: 0, tv_usec: 200_000)
-            )
+            ).response
         }
         close(await accepted)
     }
@@ -127,7 +127,7 @@ struct UnixSocketTests {
             (missing, SocketError("connect", code: ENOENT)),
             (stale, SocketError("connect", code: ECONNREFUSED)),
         ] {
-            await #expect(throws: ExchangeError.notConnected(error)) { try await UnixSocket.exchange(request, path: path) }
+            await #expect(throws: ExchangeError.notConnected(error)) { try await UnixSocket.send(request, path: path).response }
         }
         #expect(ExchangeError.notConnected(SocketError("connect", code: ENOENT)).meansNoListener)
         #expect(ExchangeError.notConnected(SocketError("connect", code: ECONNREFUSED)).meansNoListener)
@@ -145,7 +145,7 @@ struct UnixSocketTests {
         let request = ControlRequest.pushNotification(try NotificationPayload(body: String(repeating: "\u{1}", count: 4096)))
         async let hungUp: Void = onBlockingQueue { close(accept(listener, nil, nil)) }
 
-        let error = await #expect(throws: ExchangeError.self) { try await UnixSocket.exchange(request, path: path) }
+        let error = await #expect(throws: ExchangeError.self) { try await UnixSocket.send(request, path: path).response }
         await hungUp
 
         guard case .notSent(let socketError) = error else {
@@ -164,7 +164,7 @@ struct UnixSocketTests {
 
         // Nothing listens on the path, so connecting would fail differently.
         await #expect(throws: ExchangeError.tooLarge(size: size)) {
-            try await UnixSocket.exchange(request, path: Self.temporarySocketPath())
+            try await UnixSocket.send(request, path: Self.temporarySocketPath()).response
         }
     }
 

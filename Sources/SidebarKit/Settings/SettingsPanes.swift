@@ -187,10 +187,11 @@ struct AppearancePane: View {
             } accessory: {
                 Button("Choose…", font: typography.font(.body), action: chooseFont)
             }
+            SettingsHint(text: "Empty for the system font.")
             SettingsRow(label: "Size") {
                 NumberField(title: "Size", value: $editor.draft.font.size, stepRange: SidebarSettings.Font.sizeRange, unit: "points")
             }
-            SettingsHint(text: "Empty for the system font. All text scales with Size.")
+            SettingsHint(text: "All text scales with it.")
             // Neither the color well nor the slider has a text baseline, so their rows center the label.
             SettingsRow(label: "Background", alignment: .center) {
                 ColorWell(title: "Background color", color: $editor.draft.background.color, sidebarSide: sidebarSide)
@@ -225,17 +226,29 @@ struct SettingsFileRow: View {
     @Environment(\.typography) private var typography
 
     var body: some View {
+        let path = (url.path as NSString).abbreviatingWithTildeInPath
         SettingsRow(label: label) {
-            Text((url.path as NSString).abbreviatingWithTildeInPath)
+            Text(path)
                 .font(typography.font(.subheadline))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(url.path)
                 .textSelection(.enabled)
+                // A text that may truncate gets no more than an even share of the grid, however much is free.
+                .frame(minWidth: min(typography.width(of: path, .subheadline), SettingsMetrics.pathWidth * typography.scale), alignment: .leading)
         } accessory: {
             Button("Show in Finder", font: typography.font(.body)) { reveal(url) }
         }
     }
+}
+
+private extension VerticalAlignment {
+    enum NumberFieldBaseline: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.firstTextBaseline] }
+    }
+
+    /// The baseline of a `NumberField`'s number.
+    static let numberFieldBaseline = VerticalAlignment(NumberFieldBaseline.self)
 }
 
 /// An 80-point number field followed by its unit, with stepper arrows when it has a `stepRange`.
@@ -254,12 +267,18 @@ struct NumberField<Format: ParseableFormatStyle>: View where Format.FormatOutput
             HStack(spacing: SettingsMetrics.stepperSpacing) {
                 TextField(title, value: $value, format: format)
                     .labelsHidden()
+                    .alignmentGuide(.numberFieldBaseline) { $0[.firstTextBaseline] }
                     .frame(width: SettingsMetrics.numberFieldWidth * typography.scale)
                 if let stepRange {
                     Stepper(title, value: $value, in: stepRange)
                         .labelsHidden()
+                        .controlSize(typography.controlSize)
+                        // SwiftUI keeps the arrows' first measured height when their size changes, as with the font.
+                        .id(typography.controlSize)
                 }
             }
+            // A stack's own baseline averages its children's, and the arrows' is not the text's.
+            .alignmentGuide(.firstTextBaseline) { $0[.numberFieldBaseline] }
             Text(unit)
         }
         // The grid would otherwise squeeze the unit to fit, wrapping it mid-word.

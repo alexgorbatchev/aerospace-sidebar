@@ -90,11 +90,14 @@ public enum AeroSpaceConfigEditor {
         return result
     }
 
-    /// The TOML to paste into a config by hand: the block under `[gaps]` and the float rule.
-    public static func snippet(for sidebar: SidebarSettings.Sidebar) -> String {
+    /// The TOML to add by hand to the config holding `text`: the block under `[gaps]`, with the gaps the config has
+    /// now, and the float rule unless it is there. Gaps that cannot be read are 0.
+    public static func snippet(for sidebar: SidebarSettings.Sidebar, addingTo text: String = "") -> String {
+        let config = try? AeroSpaceConfig(toml: text)
         let unset = AeroSpaceConfig.Gap(fallback: 0)
-        return (["[gaps]"] + block(for: sidebar, left: unset, right: unset, keyPrefix: "outer.") + ["", floatRuleComment, floatRule, ""])
-            .joined(separator: "\n")
+        let block = block(for: sidebar, left: config?.left ?? unset, right: config?.right ?? unset, keyPrefix: "outer.")
+        let rule = analyze(text, sidebar: sidebar).missingFloatRule ? ["", floatRuleComment, floatRule] : []
+        return (["[gaps]"] + block + rule + [""]).joined(separator: "\n")
     }
 
     /// The managed block's lines: both outer sides, with the `monitor.main` entry first on the sidebar's

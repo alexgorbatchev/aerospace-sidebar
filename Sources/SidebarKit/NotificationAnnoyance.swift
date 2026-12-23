@@ -17,7 +17,8 @@ struct NotificationAnnoyance: Equatable {
 
     mutating func reconcile(_ notifications: [SidebarNotification], rules: NotificationRules, now: Date) {
         let previous = active
-        let entries = notifications.compactMap { notification -> Entry? in
+        // Matching every card on every change is wasted on rules that never interrupt.
+        let entries = !rules.interrupts ? [] : notifications.compactMap { notification -> Entry? in
             guard let rule = rules.firstMatch(for: notification), rule.action != .hide, rule.display != .sidebar else { return nil }
             let age = queue.first { $0.id == notification.id }?.receivedAt ?? notification.receivedAt
             return Entry(id: notification.id, receivedAt: age, display: rule.display, interval: Double(rule.intervalMinutes) * 60)

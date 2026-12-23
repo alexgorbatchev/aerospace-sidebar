@@ -612,6 +612,69 @@ struct SidebarModelTests {
         #expect(store.saves == saves + 1)
     }
 
+    /// The setting drops cards only when it changes: the settings are applied on every save, and an app switched off
+    /// after it notified keeps its cards.
+    @Test func applyingTheSameSettingKeepsCardsOfAppsSwitchedOffSince() {
+        let model = SidebarModel(performer: RecordingPerformer(), store: InMemoryStore())
+        var isOff = false
+        model.notificationsAreOff = { _ in isOff }
+        model.apply(listsSwitchedOffApps: false)
+        model.add(SidebarNotification(source: "Vivaldi", title: "Card", severity: .low, bundleIdentifier: "com.vivaldi.Vivaldi", nativeIdentifiers: ["a"]))
+
+        isOff = true
+        model.apply(listsSwitchedOffApps: false)
+        #expect(model.notifications.map(\.title) == ["Card"])
+
+        // Saved rules list every card again, which is no arrival either.
+        model.apply(rules: [SidebarSettings.Rule(source: "Vivaldi", action: .severity(.high))])
+        #expect(model.notifications.map(\.severity) == [.high])
+    }
+
+    /// A link or command that cannot start keeps its card and says why until one starts or the note is dismissed.
+    @Test func keepsTheCardOfAnActionThatDoesNotStart() throws {
+        let performer = RecordingPerformer()
+        let model = SidebarModel(performer: performer, store: InMemoryStore())
+        let logs = URL(string: "https://ci.example/logs")!
+        let build = SidebarNotification(
+            source: "cli", title: "Build", action: .run(command: "make", workingDirectory: "/gone"),
+            pushedChoices: [
+                try PushedChoice(title: "Note", action: .run(command: "notes", workingDirectory: "/gone"), asksForText: true),
+                try PushedChoice(title: "Logs", action: .open(logs)),
+            ]
+        )
+        model.add(build)
+        performer.problem = "Cannot run the command in /gone: no such folder."
+
+        model.activate(build.id)
+        #expect(model.notifications == [build])
+        #expect(model.actionProblem == performer.problem)
+        model.dismissActionProblem()
+        #expect(model.actionProblem == nil)
+
+        model.reply("Note", text: "typed", for: build.id)
+        model.choose("Logs", for: build.id)
+        #expect(model.notifications == [build])
+        #expect(model.actionProblem == performer.problem)
+
+        performer.problem = nil
+        model.choose("Logs", for: build.id)
+        #expect(model.notifications.isEmpty)
+        #expect(model.actionProblem == nil)
+    }
+
+    /// Cards show their day from the day after, so the model follows its clock past midnight.
+    @Test func followsTheDay() {
+        let calendar = Calendar.current
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let model = SidebarModel(performer: RecordingPerformer(), store: InMemoryStore(), now: { now })
+        #expect(model.today == calendar.startOfDay(for: now))
+
+        now = calendar.date(byAdding: .day, value: 1, to: now)!
+        model.pruneExpired()
+
+        #expect(model.today == calendar.startOfDay(for: now))
+    }
+
     /// NotificationCenter never holds notifications from an app whose notifications are switched off, so its
     /// cards switch to the app at once and say why; other apps' cards still open theirs.
     @Test func switchesToAppsWhoseNotificationsAreOff() async {
@@ -731,6 +794,19 @@ struct WorkspaceActionPerformerTests {
         #expect(WorkspaceActionPerformer.loginShell == String(cString: getpwuid(getuid()).pointee.pw_shell))
     }
 
+    /// Opens links through the system and says which one no app takes.
+    @Test func reportsLinksThatDoNotOpen() {
+        let url = URL(string: "https://a.example/page")!
+        var opened: [URL] = []
+        var opens = true
+        let sut = WorkspaceActionPerformer(applicationURL: { _ in nil }, openURL: { opened.append($0); return opens })
+
+        #expect(sut.perform(.open(url), bundleIdentifier: nil) == nil)
+        opens = false
+        #expect(sut.perform(.open(url), bundleIdentifier: nil) == "Cannot open https://a.example/page.")
+        #expect(opened == [url, url])
+    }
+
     @Test func performingRunStartsCommand() async throws {
         let directory = try TemporaryDirectory()
         let marker = directory.url.appendingPathComponent("performed.txt")
@@ -744,8 +820,9 @@ struct WorkspaceActionPerformerTests {
     }
 
     @Test func failingCommandsDoNotThrowFromPerform() throws {
-        WorkspaceActionPerformer().perform(.run(command: "exit 3", workingDirectory: "/"), bundleIdentifier: nil)
-        WorkspaceActionPerformer().perform(.run(command: "true", workingDirectory: "/nonexistent-directory"), bundleIdentifier: nil)
+        #expect(WorkspaceActionPerformer().perform(.run(command: "exit 3", workingDirectory: "/"), bundleIdentifier: nil) == nil)
+        let problem = WorkspaceActionPerformer().perform(.run(command: "true", workingDirectory: "/nonexistent-directory"), bundleIdentifier: nil)
+        #expect(problem?.hasPrefix("Cannot run the command in /nonexistent-directory: ") == true)
         WorkspaceActionPerformer().perform(.activateApp(name: "No Such App \(UUID())"), bundleIdentifier: nil)
         WorkspaceActionPerformer().perform(.activateApp(name: "No Such App"), bundleIdentifier: "com.example.no-such-app-\(UUID())")
     }

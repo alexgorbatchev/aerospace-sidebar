@@ -366,10 +366,13 @@ public enum InterceptionStatus: Equatable, Sendable {
 public protocol NotificationActionPerforming {
     /// Performs `action` for a notification from the app with `bundleIdentifier` (the notification's own),
     /// which `activateApp` brings forward; the app's name in the action serves only without one.
-    func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?)
+    /// - Returns: Why a link or command could not be started, in words for the user; nil once it was.
+    @discardableResult
+    func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) -> String?
     /// Runs a pushed choice's `command` with the user's login shell in `workingDirectory`, with `environment`
     /// added to the sidebar's own.
-    func run(_ command: String, in workingDirectory: String, environment: [String: String])
+    /// - Returns: Why it could not be started, in words for the user; nil once it was.
+    func run(_ command: String, in workingDirectory: String, environment: [String: String]) -> String?
 }
 
 /// The client waiting for the answer to an asked notification; `AskConnection` is the real implementation.
@@ -462,6 +465,14 @@ public final class SidebarModel {
     public private(set) var allowingAppNotifications: String?
     /// What is left to the user after a card could not switch its app's notifications on, shown until dismissed.
     public private(set) var appNotificationsProblem: String?
+    /// Why the last link or command a card started did not start, such as a working directory that is gone; shown
+    /// until dismissed or until another one starts. The card stays, with the reply typed on it.
+    public private(set) var actionProblem: String?
+    /// Why AeroSpace does not reserve the sidebar's strip although the sidebar tried (`AeroSpaceSync.failure`);
+    /// shown until dismissed or resolved.
+    public var aeroSpaceProblem: String?
+    /// The start of the day it is by the model's clock. Cards from earlier days show theirs beside the time.
+    public private(set) var today: Date
 
     @ObservationIgnored private let performer: any NotificationActionPerforming
     @ObservationIgnored private let store: any NotificationStore
@@ -478,6 +489,9 @@ public final class SidebarModel {
     /// macOS never shows them; while this is off they are only recorded in `received`, which Settings ›
     /// Notifications lists the apps from.
     @ObservationIgnored public private(set) var listsSwitchedOffApps: Bool
+    /// Whether `listsSwitchedOffApps` was applied to the restored cards, which can only happen once
+    /// `notificationsAreOff` can tell.
+    @ObservationIgnored private var restoredCardsChecked = false
     /// The native notifications listed after the last change, to tell when a change drops one.
     @ObservationIgnored private var listedNotifications: Set<String> = []
     /// Cards on which the user is typing a reply. Nothing stacks onto them, nor they onto another card: a stack
@@ -506,6 +520,7 @@ public final class SidebarModel {
         self.rules = NotificationRules(rules)
         self.listsSwitchedOffApps = listsSwitchedOffApps
         self.now = now
+        today = Calendar.current.startOfDay(for: now())
         let cutoff = now().addingTimeInterval(-history.retention)
         // A relaunch lost the clients waiting for asks, so their cards no longer offer the choices that answer them.
         notifications = Array(store.load()
@@ -560,10 +575,14 @@ public final class SidebarModel {
     }
 
     /// Lists notifications from apps whose notifications are switched off as they arrive, or stops listing them
-    /// and drops the listed cards of apps that are switched off now.
+    /// and drops the listed cards of apps that are switched off now, as the first call does with restored cards.
+    /// Applying the same setting again, as every change to other settings does, keeps the cards of apps switched
+    /// off since their notifications arrived.
     public func apply(listsSwitchedOffApps: Bool) {
+        let applies = listsSwitchedOffApps != self.listsSwitchedOffApps || !restoredCardsChecked
         self.listsSwitchedOffApps = listsSwitchedOffApps
-        guard !listsSwitchedOffApps, notifications.contains(where: appNotificationsAreOff) else { return }
+        restoredCardsChecked = true
+        guard applies, !listsSwitchedOffApps, notifications.contains(where: appNotificationsAreOff) else { return }
         notifications.removeAll(where: appNotificationsAreOff)
         didChange()
     }
@@ -580,8 +599,11 @@ public final class SidebarModel {
     /// `received` unless `listsSwitchedOffApps`.
     public func add(_ notification: SidebarNotification) {
         guard notification.receivedAt >= now().addingTimeInterval(-history.retention) else { return settleAsks() }
+        updateToday()
         record(notification)
-        guard let card = insert(notification) else { return settleAsks() }
+        guard listsSwitchedOffApps || !appNotificationsAreOff(for: notification), let card = insert(notification) else {
+            return settleAsks()
+        }
         arrivals.record(card, listed: notifications)
         didChange()
     }
@@ -628,13 +650,10 @@ public final class SidebarModel {
     }
 
     /// `add(_:)` without saving: the card the notification was listed on, which the history limits may have
-    /// dropped at once; nil when a rule hides the notification or its app's notifications are switched off
-    /// while `listsSwitchedOffApps` is off.
+    /// dropped at once; nil when a rule hides the notification.
     @discardableResult
     private func insert(_ notification: SidebarNotification) -> SidebarNotification.ID? {
-        guard listsSwitchedOffApps || !appNotificationsAreOff(for: notification),
-              var notification = rules.apply(to: notification)
-        else { return nil }
+        guard var notification = rules.apply(to: notification) else { return nil }
         if !composing.contains(notification.id), let existing = notifications.firstIndex(where: {
             $0.stacks(with: notification) && !composing.contains($0.id)
         }) {
@@ -676,8 +695,16 @@ public final class SidebarModel {
         didChange()
     }
 
-    /// Drops notifications older than `history.retention`, listed and received alike.
+    /// Moves `today` on once a day has passed.
+    private func updateToday() {
+        let today = Calendar.current.startOfDay(for: now())
+        if today != self.today { self.today = today }
+    }
+
+    /// Drops notifications older than `history.retention`, listed and received alike. It runs every minute, so
+    /// `today` follows the clock here.
     public func pruneExpired() {
+        updateToday()
         let cutoff = now().addingTimeInterval(-history.retention)
         if received.contains(where: { $0.receivedAt < cutoff }) {
             received.removeAll { $0.receivedAt < cutoff }
@@ -704,7 +731,7 @@ public final class SidebarModel {
     /// opens the newest one NotificationCenter still has, as clicking it in macOS would, which tells the posting
     /// app which notification it was (a browser then shows the page that posted it); the card's own action
     /// runs only when none can be opened, and at once for an app whose notifications are switched off, which
-    /// NotificationCenter never holds.
+    /// NotificationCenter never holds. A link or command that cannot be started keeps the card (`actionProblem`).
     public func activate(_ id: SidebarNotification.ID) {
         guard let notification = notifications.first(where: { $0.id == id }) else { return }
         let action = notification.action
@@ -716,10 +743,20 @@ public final class SidebarModel {
                     performer.perform(action, bundleIdentifier: bundleIdentifier)
                 }
             }
-        } else if let action {
-            performer.perform(action, bundleIdentifier: bundleIdentifier)
+        } else if let action, !started(performer.perform(action, bundleIdentifier: bundleIdentifier)) {
+            return
         }
         dismiss(id)
+    }
+
+    /// Whether what the performer was asked to start did; `problem` says why it did not.
+    private func started(_ problem: String?) -> Bool {
+        if problem != actionProblem { actionProblem = problem }
+        return problem == nil
+    }
+
+    public func dismissActionProblem() {
+        actionProblem = nil
     }
 
     /// What clicking the notification's card does, shown before it happens.
@@ -758,7 +795,7 @@ public final class SidebarModel {
     /// Opens a link from a notification's text. The card stays: the link is part of what it says, not
     /// the notification's action.
     public func openLink(_ url: URL) {
-        performer.perform(.open(url), bundleIdentifier: nil)
+        _ = started(performer.perform(.open(url), bundleIdentifier: nil))
     }
 
     /// Performs one of the notification's choices, then dismisses the card. The card stays when the notification
@@ -792,15 +829,16 @@ public final class SidebarModel {
     }
 
     /// Performs a pushed choice, with `reply` for one that asks for text, then dismisses the card: runs its
-    /// command with the choice (and the reply) in its environment, opens its link, or answers the asker.
+    /// command with the choice (and the reply) in its environment, opens its link, or answers the asker. A command or
+    /// link that cannot be started keeps the card, and with it the reply.
     private func perform(_ choice: PushedChoice, reply: String?, for id: SidebarNotification.ID) {
         switch choice.action {
         case .run(let command, let workingDirectory):
             var environment = [PushedChoice.choiceVariable: choice.title]
             environment[PushedChoice.replyVariable] = reply
-            performer.run(command, in: workingDirectory, environment: environment)
+            guard started(performer.run(command, in: workingDirectory, environment: environment)) else { return }
         case .open(let url):
-            performer.perform(.open(url), bundleIdentifier: nil)
+            guard started(performer.perform(.open(url), bundleIdentifier: nil)) else { return }
         case .answer:
             askers.removeValue(forKey: id)?.answer(.answered(choice: choice.title, reply: reply))
         }

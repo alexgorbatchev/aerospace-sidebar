@@ -325,6 +325,52 @@ struct AeroSpaceSyncTests {
         #expect(AeroSpaceSync.describe(error).contains(fragment))
     }
 
+    /// Nobody watches an automatic update, so one that fails is reported until the config reserves the strip, by
+    /// Update Config or by hand, or is gone. A failed Update Config says so in Settings only.
+    @Test func reportsAFailedAutomaticUpdateUntilItIsRepaired() async throws {
+        let config = home.url.appendingPathComponent(".aerospace.toml")
+        // A gap array over several lines is refused by the editor.
+        let unsupported = "[gaps]\nouter.left = [\n  { monitor.secondary = 9 },\n  5\n]\n"
+        let repaired = "[gaps]\nouter.left = [{ monitor.main = 250 }, 0]\n\n\(AeroSpaceConfigEditor.floatRule)\n"
+        try unsupported.write(to: config, atomically: true, encoding: .utf8)
+        let sut = sync()
+        var reported: [String?] = []
+        sut.onFailure = { reported.append($0) }
+
+        await sut.update()
+        #expect(sut.failure == nil)
+        #expect(sut.message != nil)
+
+        await sut.sync()
+        let failure = try #require(sut.failure)
+        #expect(sut.message == failure)
+        await sut.sync()
+        #expect(reported == [failure])
+
+        try repaired.write(to: config, atomically: true, encoding: .utf8)
+        await sut.sync()
+        #expect(sut.failure == nil && sut.message == nil)
+        #expect(reported == [failure, nil])
+
+        try unsupported.write(to: config, atomically: true, encoding: .utf8)
+        await sut.sync()
+        #expect(sut.failure == failure)
+        try FileManager.default.removeItem(at: config)
+        sut.refresh()
+        #expect(sut.failure == nil)
+    }
+
+    /// Copy Settings starts from the config AeroSpace reads, so pasting it changes no other gap.
+    @Test func copiesTheConfigsGaps() throws {
+        try home.write("[gaps]\nouter.left = 7\nouter.right = 3\n", to: ".aerospace.toml")
+        var copied: [String] = []
+
+        sync(copy: { copied.append($0) }).copySnippet()
+
+        #expect(copied.first?.contains("outer.left = [{ monitor.main = 257 }, 7]") == true)
+        #expect(copied.first?.contains("outer.right = 3") == true)
+    }
+
     @Test func copiesSnippetThatConfiguresAnEmptyConfig() throws {
         var copied: [String] = []
         let sut = sync(copy: { copied.append($0) })

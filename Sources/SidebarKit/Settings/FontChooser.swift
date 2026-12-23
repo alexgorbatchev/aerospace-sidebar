@@ -35,11 +35,9 @@ final class FontChooser: NSObject, NSFontChanging {
         awayFrom sidebarSide: SidebarSettings.Sidebar.Side,
         onChoose: @escaping (SidebarSettings.Font) -> Void
     ) {
-        let selected = Typography(font).bodyFont
-        current = selected
         self.onChoose = onChoose
         manager.target = self
-        manager.setSelectedFont(selected, isMultiple: false)
+        select(font)
         guard let panel = panel() else { return }
         // Without a saved frame AppKit can open the panel off-screen. A panel already showing stays
         // where the user put it.
@@ -51,6 +49,19 @@ final class FontChooser: NSObject, NSFontChanging {
         // for the app to be activated; it closes with Settings.
         panel.hidesOnDeactivate = false
         panel.orderFrontRegardless()
+    }
+
+    /// Selects `font`, edited elsewhere, in the open panel. A pick changes only the family or the size of the
+    /// selected font, so without this it would undo a size typed in Settings.
+    func follow(_ font: SidebarSettings.Font) {
+        guard onChoose != nil, current != Typography(font).bodyFont else { return }
+        select(font)
+    }
+
+    private func select(_ font: SidebarSettings.Font) {
+        let selected = Typography(font).bodyFont
+        current = selected
+        manager.setSelectedFont(selected, isMultiple: false)
     }
 
     /// Top-aligned beside `window` on the side away from the sidebar, which floats above the panel, or on

@@ -34,6 +34,10 @@ struct TypographyTests {
         #expect(Typography(SidebarSettings.Font(name: "Menlo", size: 13)).scale > 1.1)
     }
 
+    @Test func controlsWithoutTextGrowWithTheFont() {
+        #expect([13, 20, 32].map { Typography(.init(size: $0)).controlSize } == [.regular, .large, .extraLarge])
+    }
+
     @Test func usesInstalledFamilyMatchedIgnoringCase() {
         let typography = Typography(SidebarSettings.Font(name: " menlo ", size: 15))
 

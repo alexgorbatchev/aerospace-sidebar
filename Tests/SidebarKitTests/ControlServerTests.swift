@@ -14,7 +14,7 @@ struct ControlServerTests {
         defer { server.stop() }
         let payload = try NotificationPayload(title: "hi")
 
-        let response = try await UnixSocket.exchange(.pushNotification(payload), path: path)
+        let response = try await UnixSocket.send(.pushNotification(payload), path: path).response
 
         #expect(response == ControlResponse(error: nil))
         #expect(await received.pushes == [payload])
@@ -77,7 +77,7 @@ struct ControlServerTests {
             (.askNotification(linking), .askNeedsAnswers),
             (.askNotification(try NotificationPayload(title: "t")), .askNeedsAnswers),
         ] {
-            let response = try await UnixSocket.exchange(request, path: path)
+            let response = try await UnixSocket.send(request, path: path).response
             #expect(response.error == "invalid request: \(error)")
         }
         #expect(await received.pushes.isEmpty)
@@ -144,7 +144,7 @@ struct ControlServerTests {
         let (_, asker) = try await received.waitForAsk()
         asker.answer(.answered(choice: "Reply", reply: reply))
         let next = try NotificationPayload(title: "next")
-        let response = try await UnixSocket.exchange(.pushNotification(next), path: path, timeout: timeval(tv_sec: 2, tv_usec: 0))
+        let response = try await UnixSocket.send(.pushNotification(next), path: path, timeout: timeval(tv_sec: 2, tv_usec: 0)).response
 
         #expect(response == ControlResponse(error: nil))
         try await waitUntil { received.pushes == [next] }
@@ -168,7 +168,7 @@ struct ControlServerTests {
 
             // The server reads until the end of the stream, so it replies only after the client closed.
             _ = try await onBlockingQueue { close(try UnixSocket.connect(to: path)) }
-            let response = try await UnixSocket.exchange(.pushNotification(NotificationPayload(title: "next")), path: path)
+            let response = try await UnixSocket.send(.pushNotification(NotificationPayload(title: "next")), path: path).response
 
             guard response == ControlResponse(error: nil) else { exit(EXIT_FAILURE) }
         }

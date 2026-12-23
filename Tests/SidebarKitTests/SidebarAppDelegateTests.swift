@@ -131,6 +131,23 @@ struct SidebarAppDelegateTests {
         #expect(!model.notificationsAreOff("com.vivaldi.vivaldi"))
     }
 
+    /// An app no longer left to macOS has its notifications on screen taken over at once, not at NotificationCenter's
+    /// next event.
+    @Test func sweepsAgainWhenTheNotificationSettingsChange() {
+        settings.update { $0.notifications.appsLeftToMacOS = ["Slack"] }
+        let banner = FakeElement.banner(id: "b", app: "Slack")
+        let window = FakeElement.window(banner)
+        platform.windowsByPID[42] = [window]
+        let delegate = makeDelegate()
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
+        #expect(window.position != SystemNotificationInterceptor.offScreen)
+
+        settings.update { $0.notifications.appsLeftToMacOS = [] }
+
+        #expect(window.position == SystemNotificationInterceptor.offScreen)
+    }
+
     /// Notifications from switched-off apps are not listed by default, restored cards included, and the setting
     /// lists them from when it is saved until it is turned off again, which drops their cards.
     @Test func listsSwitchedOffAppsAsTheSettingsSay() throws {
@@ -159,7 +176,7 @@ struct SidebarAppDelegateTests {
 
     /// Text fields get ⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V and ⌘A only from main menu items, which an `LSUIElement` app
     /// has none of until it builds them; ⌘Q stays with Settings › General.
-    @Test func launchingInstallsTheEditMenusKeyEquivalents() throws {
+    @Test func launchingInstallsTheMenusKeyEquivalents() throws {
         let delegate = makeDelegate()
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
@@ -169,6 +186,7 @@ struct SidebarAppDelegateTests {
         #expect(actions == [
             "z": Selector(("undo:")), "Z": Selector(("redo:")), "x": #selector(NSText.cut(_:)),
             "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:)),
+            "w": #selector(NSWindow.performClose(_:)),
         ])
         #expect(items.allSatisfy { $0.target == nil && $0.keyEquivalentModifierMask == .command })
     }
@@ -181,7 +199,7 @@ struct SidebarAppDelegateTests {
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
         let payload = try NotificationPayload(title: "from cli", severity: .critical, icon: "ghostty")
-        let response = try await UnixSocket.exchange(.pushNotification(payload), path: path)
+        let response = try await UnixSocket.send(.pushNotification(payload), path: path).response
 
         #expect(try #require(delegate.controller).panel.isVisible)
         #expect(delegate.model.interception == .active)

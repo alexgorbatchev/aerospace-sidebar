@@ -246,11 +246,18 @@ final class NotificationHistoryOpener {
             return close(request, panelOpen: panelOpen, at: time, clock: clock)
         }
         if !request.openedPanel, !panelOpen {
-            guard clock()?.perform(kAXPressAction) == true else {
+            guard let clock = clock() else {
                 SystemNotificationInterceptor.logger.error("Cannot open Notification Center: no menu bar clock to press")
-                return conclude(request, .refused, panelOpen: false, at: time, clock: clock)
+                return conclude(request, .refused, panelOpen: false, at: time, clock: { nil })
             }
+            let pressed = clock.perform(kAXPressAction)
+            // A press the clock refuses may still have reached it: an accessibility call can fail or time out after
+            // delivery. The request ends, and watches for the panel that would otherwise open and stay on screen.
             request.openedPanel = true
+            guard pressed else {
+                SystemNotificationInterceptor.logger.error("Cannot open Notification Center: the menu bar clock refused the press")
+                return conclude(request, .refused, panelOpen: false, at: time, clock: { clock })
+            }
             self.request = request
             return true
         }

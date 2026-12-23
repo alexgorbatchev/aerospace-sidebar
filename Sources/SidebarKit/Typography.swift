@@ -36,6 +36,20 @@ struct Typography: Equatable {
         size * NSFont.preferredFont(forTextStyle: style).pointSize / NSFont.preferredFont(forTextStyle: .body).pointSize
     }
 
+    /// The width of `text` on one line in `style`.
+    func width(of text: String, _ style: NSFont.TextStyle) -> CGFloat {
+        NSAttributedString(string: text, attributes: [.font: Self.bodyFont(family: family, size: size(style))]).size().width.rounded(.up)
+    }
+
+    /// The size for controls without text, such as stepper arrows, beside body text.
+    var controlSize: ControlSize {
+        switch size {
+        case ..<16: .regular
+        case ..<25: .large
+        default: .extraLarge
+        }
+    }
+
     /// The body font as an `NSFont`, for AppKit APIs such as the font panel.
     var bodyFont: NSFont { Self.bodyFont(family: family, size: size) }
 

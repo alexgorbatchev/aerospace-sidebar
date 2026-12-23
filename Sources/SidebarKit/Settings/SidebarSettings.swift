@@ -34,7 +34,7 @@ import Foundation
 /// (`Decoder.strictContainer(keyedBy:)`).
 public struct SidebarSettings: Codable, Equatable, Sendable {
     /// The strip the sidebar occupies on the main display. AeroSpace must reserve the same strip with a
-    /// `monitor.main` outer gap on `side`; Settings › AeroSpace writes it.
+    /// `monitor.main` outer gap on `side`; Settings › Sidebar writes it.
     public struct Sidebar: Codable, Equatable, Sendable {
         public enum Side: String, Codable, CaseIterable, Sendable {
             case left, right
@@ -117,6 +117,8 @@ public struct SidebarSettings: Codable, Equatable, Sendable {
     public struct History: Codable, Equatable, Sendable {
         public static let retentionRange = 1...720
         public static let maxCountRange = 10...2000
+        /// The limits that drop the least.
+        public static let largest = History(retentionHours: retentionRange.upperBound, maxCount: maxCountRange.upperBound)
 
         public var retentionHours = 24
         public var maxCount = 200

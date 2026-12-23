@@ -285,7 +285,7 @@ public final class SystemNotificationInterceptor {
             let needsInteraction = (leavesActionable || openedField) && NotificationBanners.needsInteraction(item, labels: labels)
             if !leftToMacOS, let identifier, !identifier.isEmpty {
                 let choices = offeredChoices(of: item, identifier: identifier, appName: content.appName)
-                let awaitsRecord = choices == nil && !openedField && awaitsRecordedChoices(item, identifier: identifier, appName: content.appName)
+                let awaitsRecord = choices == nil && needsInteraction && !openedField && awaitsRecordedChoices(item, identifier: identifier, appName: content.appName)
                 // A reply sent from the card leaves its field showing while the notification leaves; it stays hidden.
                 if choices != nil || !needsInteraction || awaitsRecord || step == .replied,
                    let hiddenOutcome = handOver(item, kind: kind, identifier: identifier, content: content, choices: choices) {
@@ -332,8 +332,9 @@ public final class SystemNotificationInterceptor {
     /// coming for it.
     private func awaitsRecordedChoices(_ notification: any AccessibilityElement, identifier: String, appName: String) -> Bool {
         guard !listsNotification(identifier) || handedOver.contains(identifier) else { return false }
-        guard !appName.isEmpty, let app = bundleIdentifier(appName), declaresNoChoices(app) else { return false }
-        return NotificationBanners.namedChoices(of: notification, labels: labels) != nil
+        guard NotificationBanners.namedChoices(of: notification, labels: labels) != nil else { return false }
+        guard !appName.isEmpty, let app = bundleIdentifier(appName) else { return false }
+        return declaresNoChoices(app)
     }
 
     /// The choices the sidebar offers for a notification, unless a card already lists it without them: one the
@@ -393,16 +394,22 @@ public final class SystemNotificationInterceptor {
         let nativeChoices = choices.map { SidebarNotification.NativeChoices(identifier: identifier, choices: $0) }
         guard report(content, identifier: identifier, shownByMacOS: false, nativeChoices: nativeChoices) else { return nil }
         handedOver.insert(identifier)
-        if listsNotification(identifier) {
+        // A rule can hide the notification as it arrives, and the history limits can refuse it: without a card it
+        // stays hidden while the next sweeps close it. Forgotten here, one with buttons would return to macOS.
+        let isListed = listsNotification(identifier)
+        if isListed {
             sweptHidden.insert(identifier)
+        } else {
+            closingHidden.insert(identifier)
         }
-        let handling = choices.map { "hidden with its choices \($0.map(\.title))" } ?? "hidden until its card goes"
+        let handling = !isListed ? "hidden and closed, since no card lists it"
+            : choices.map { "hidden with its choices \($0.map(\.title))" } ?? "hidden until its card goes"
         let actions = notification.actionNames.map(NotificationBanners.actionName)
         Self.logger.info("""
             \(String(describing: kind), privacy: .public) \(identifier, privacy: .public) from \(content.appName, privacy: .private): \
             \(handling, privacy: .public); actions \(actions, privacy: .public)
             """)
-        return .settled
+        return isListed ? .settled : .pending
     }
 
     /// Records how a handed-over notification left NotificationCenter's banners, or returned to macOS because

@@ -16,6 +16,8 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
     public let aeroSpace: AeroSpaceSync
     /// The side and width the AeroSpace config was last synced for.
     private var syncedSidebar: SidebarSettings.Sidebar
+    /// The notification settings NotificationCenter's windows were last swept for.
+    private var sweptNotifications: SidebarSettings.Notifications
     public private(set) var controller: SidebarPanelController?
     public private(set) var settingsWindow: SettingsWindowController?
     public private(set) var monitor: NotificationCenterMonitor?
@@ -105,12 +107,15 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
         demo: Bool = false
     ) {
         self.settings = settings
-        self.model = makeModel(settings.settings)
+        var initial = settings.settings
+        initial.history = settings.historyLimits
+        self.model = makeModel(initial)
         self.icons = icons
         self.identities = identities
         self.notificationDatabase = notificationDatabase
         self.aeroSpace = makeAeroSpaceSync(settings)
         self.syncedSidebar = settings.settings.sidebar
+        self.sweptNotifications = settings.settings.notifications
         self.makeController = makeController
         self.makeMonitor = makeMonitor
         self.makeDatabaseMonitor = makeDatabaseMonitor
@@ -130,6 +135,7 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
         if isDemo { return startDemo() }
 
+        aeroSpace.onFailure = { [model] in model.aeroSpaceProblem = $0 }
         aeroSpace.start()
 
         let monitor = makeMonitor(model, settings, identities, notificationDatabase)
@@ -142,13 +148,15 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
         let databaseMonitor = makeDatabaseMonitor(model, identities, notificationDatabase) { [weak self] in self?.offer($1, forNotification: $0) }
         self.databaseMonitor = databaseMonitor
         settings.observe { [weak self, model] settings in
-            self?.sidebarChanged(to: settings.sidebar)
-            model.apply(history: settings.history)
+            guard let self else { return }
+            sidebarChanged(to: settings.sidebar)
+            model.apply(history: self.settings.historyLimits)
             model.apply(rules: settings.rules)
             model.apply(listsSwitchedOffApps: settings.notifications.listsSwitchedOffApps)
             if settings.notifications.replaceSystem {
                 monitor.start()
                 databaseMonitor.start()
+                notificationsChanged(to: settings.notifications)
             } else {
                 monitor.stop()
                 databaseMonitor.stop()
@@ -177,8 +185,8 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
     /// Follows the demo's settings; nothing else runs, and no note asks for a permission.
     private func startDemo() {
         model.interception = .active
-        settings.observe { [model] settings in
-            model.apply(history: settings.history)
+        settings.observe { [model, store = settings] settings in
+            model.apply(history: store.historyLimits)
             model.apply(rules: settings.rules)
             model.apply(listsSwitchedOffApps: settings.notifications.listsSwitchedOffApps)
         }
@@ -247,10 +255,20 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
         monitor?.refresh()
     }
 
+    /// Applies changed notification settings to the notifications on screen, such as those of an app no longer left
+    /// to macOS, instead of waiting for NotificationCenter's next event.
+    private func notificationsChanged(to notifications: SidebarSettings.Notifications) {
+        guard notifications != sweptNotifications else { return }
+        sweptNotifications = notifications
+        monitor?.refresh()
+    }
+
     /// The menu bar an `LSUIElement` app never shows. Key equivalents such as ⌘C and ⌘V reach text fields
-    /// only through the main menu's Edit items, so without one Settings' fields ignore them. It holds no
-    /// Quit item: ⌘Q quits only from Settings › General.
+    /// only through the main menu's Edit items, so without one Settings' fields ignore them, and ⌘W closes
+    /// Settings through its Window item. It holds no Quit item: ⌘Q quits only from Settings › General.
     static func makeMainMenu() -> NSMenu {
+        let window = NSMenu(title: "Window")
+        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
@@ -263,6 +281,7 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
         // The first item is the application menu, whichever title it has.
         menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu()
         menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        menu.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = window
         return menu
     }
 

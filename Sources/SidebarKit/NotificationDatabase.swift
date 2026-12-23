@@ -100,14 +100,15 @@ public struct NotificationDatabase: Sendable {
         while try statement.step() {
             let request = Self.request(in: statement.blob(2))
             let title = request["titl"] as? String ?? ""
+            let subtitle = request["subt"] as? String ?? ""
             let body = request["body"] as? String ?? ""
-            guard let identifier = Self.uuid(statement.blob(0)), !(title.isEmpty && body.isEmpty) else { continue }
+            guard let identifier = Self.uuid(statement.blob(0)), !(title.isEmpty && subtitle.isEmpty && body.isEmpty) else { continue }
             let ownChoices = ((request["scat"] as? [String: Any])?["acts"] as? [[String: Any]]).map(NativeChoice.choices(declaredBy:))
             notifications.append(DeliveredNotification(
                 identifier: identifier,
                 bundleIdentifier: statement.text(1) ?? "",
                 title: title,
-                subtitle: request["subt"] as? String ?? "",
+                subtitle: subtitle,
                 body: body,
                 deliveredAt: Date(timeIntervalSinceReferenceDate: statement.double(3)),
                 category: (request["cate"] as? String).flatMap { $0.isEmpty ? nil : $0 },

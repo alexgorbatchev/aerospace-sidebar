@@ -67,6 +67,8 @@ struct SidebarView: View {
         .animation(Self.motion, value: asksForFullDiskAccess)
         .animation(Self.motion, value: settingsProblem)
         .animation(Self.motion, value: model.appNotificationsProblem)
+        .animation(Self.motion, value: model.actionProblem)
+        .animation(Self.motion, value: model.aeroSpaceProblem)
         .animation(Self.motion, value: model.unavailableChoices)
     }
 
@@ -91,6 +93,21 @@ struct SidebarView: View {
             if let problem = model.appNotificationsProblem {
                 StatusNote(text: problem) {
                     Button("Dismiss", font: typography.font(.body)) { model.dismissAppNotificationsProblem() }
+                }
+            }
+            if let problem = model.actionProblem {
+                StatusNote(text: problem) {
+                    Button("Dismiss", font: typography.font(.body)) { model.dismissActionProblem() }
+                }
+            }
+            if model.aeroSpaceProblem != nil {
+                // Settings › Sidebar says what went wrong and offers the steps that repair it.
+                StatusNote(text: Self.aeroSpaceNote) {
+                    HStack(spacing: 6) {
+                        Button("Settings…", font: typography.font(.body)) { openSettings(.sidebar) }
+                            .accessibilityLabel("Open Sidebar Settings")
+                        Button("Dismiss", font: typography.font(.body)) { model.aeroSpaceProblem = nil }
+                    }
                 }
             }
             if asksForFullDiskAccess {
@@ -243,6 +260,7 @@ struct SidebarView: View {
         )
     }
 
+    static let aeroSpaceNote = "AeroSpace could not reserve this strip, so windows can sit under the sidebar."
     static let fullDiskAccessNote = "Grant Full Disk Access to also list notifications that showed no banner."
 
     /// Full Disk Access is optional, so the note asking for it can be dismissed for good.
@@ -403,6 +421,8 @@ struct NotificationCard: View {
     /// The notification's choices are known to be gone (`SidebarModel.hasLostChoices(_:)`), so a note says why the
     /// card shows none.
     var hasLostChoices = false
+    /// The start of the current day (`SidebarModel.today`); a card from an earlier one shows its day.
+    var today = Calendar.current.startOfDay(for: Date())
 
     nonisolated static let cornerRadius: CGFloat = 10
     /// How far each layer under a stacked card shows, and how much narrower it is per side.
@@ -627,7 +647,7 @@ struct NotificationCard: View {
         ForEach(notes, id: \.self) { note in
             Text(note)
                 .font(typography.font(.caption2))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Self.detailStyle(for: notification.severity))
         }
         if !choices.isEmpty {
             // Buttons inside the card's button take their own clicks. VoiceOver cannot reach them
@@ -653,17 +673,37 @@ struct NotificationCard: View {
                 Image(systemName: symbol)
             }
             Text(notification.source.isEmpty ? "Notification" : notification.source)
-            Text(notification.receivedAt, style: .time)
+            receivedAt
             if notification.occurrences > 1 {
                 Text("×\(notification.occurrences)")
                     .monospacedDigit()
+                    // Secondary text is too faint on the badge's own fill.
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 5)
                     .background(.quaternary, in: Capsule())
                     .accessibilityLabel("Received \(notification.occurrences) times")
             }
         }
         .font(typography.font(.caption1))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Self.detailStyle(for: notification.severity))
+    }
+
+    /// The style of the header and notes. A low card is dimmed as a whole; secondary text on it would be dimmed
+    /// twice, to about 3:1 contrast.
+    static func detailStyle(for severity: NotificationSeverity) -> HierarchicalShapeStyle {
+        severity == .low ? .primary : .secondary
+    }
+
+    /// When it arrived: the time alone today, with the weekday in the week before, and with the date before that.
+    private var receivedAt: Text {
+        let date = notification.receivedAt
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: today).day ?? 0
+        return switch days {
+        case ...0: Text(date, format: .dateTime.hour().minute())
+        case ..<7: Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
+        default: Text(date, format: .dateTime.month(.abbreviated).day().hour().minute())
+        }
     }
 
     /// One of the card's texts under the header.
@@ -730,7 +770,7 @@ struct NotificationCard: View {
             parts.append(Text(notification.severity.rawValue))
         }
         parts.append(Text(notification.source.isEmpty ? "Notification" : notification.source))
-        parts.append(Text(notification.receivedAt, style: .time))
+        parts.append(receivedAt)
         if notification.occurrences > 1 {
             parts.append(Text("Received \(notification.occurrences) times"))
         }

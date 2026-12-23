@@ -163,13 +163,18 @@ final class RecordingPerformer: NotificationActionPerforming {
         let environment: [String: String]
     }
 
-    func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) {
+    /// Why nothing can be started; nil while everything can.
+    var problem: String?
+
+    func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) -> String? {
         actions.append(action)
         bundleIdentifiers.append(bundleIdentifier)
+        return problem
     }
 
-    func run(_ command: String, in workingDirectory: String, environment: [String: String]) {
+    func run(_ command: String, in workingDirectory: String, environment: [String: String]) -> String? {
         runs.append(Run(command: command, workingDirectory: workingDirectory, environment: environment))
+        return problem
     }
 }
 
@@ -229,6 +234,8 @@ final class FakePlatform: AccessibilityPlatform {
     var windowsByPID: [pid_t: [FakeElement]] = [:]
     var applicationsByPID: [pid_t: FakeElement] = [:]
     var observeSucceeds = true
+    /// Whether the process answers when asked for its windows.
+    var answers = true
     var observedPIDs: [pid_t] = []
     var handler: (@MainActor (any AccessibilityElement) -> Void)?
     var exitHandlers: [pid_t: @MainActor () -> Void] = [:]
@@ -241,7 +248,7 @@ final class FakePlatform: AccessibilityPlatform {
 
     func application(ofProcess pid: pid_t) -> (any AccessibilityElement)? { applicationsByPID[pid] }
 
-    func windows(ofProcess pid: pid_t) -> [any AccessibilityElement] { windowsByPID[pid] ?? [] }
+    func windows(ofProcess pid: pid_t) -> [any AccessibilityElement]? { answers ? windowsByPID[pid] ?? [] : nil }
 
     func observe(process pid: pid_t, handler: @escaping @MainActor (any AccessibilityElement) -> Void) -> AnyObject? {
         observedPIDs.append(pid)

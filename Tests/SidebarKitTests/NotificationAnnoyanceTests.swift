@@ -8,6 +8,13 @@ import ViewInspector
 @MainActor
 @Suite(.leavesDesktopAlone)
 struct NotificationAnnoyanceTests {
+    /// Only rules that interrupt make a change match every card again.
+    @Test func knowsWhetherAnyRuleInterrupts() {
+        #expect(!NotificationRules([]).interrupts)
+        #expect(!NotificationRules([Rule(source: "a"), Rule(source: "b", action: .hide, display: .blackout)]).interrupts)
+        #expect(NotificationRules([Rule(source: "a"), Rule(source: "b", display: .jiggle)]).interrupts)
+    }
+
     @Test func waitsThenRepeatsWithoutNewArrivalsResettingTheOwner() throws {
         var now = Date()
         let start = now

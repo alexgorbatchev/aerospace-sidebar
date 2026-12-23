@@ -4,7 +4,7 @@ description: Push notifications into the aerospace-sidebar macOS app with the ae
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-26 14:21
-  last_modified: 2026-12-16 05:06
+  last_modified: 2026-12-23 12:00
   status: current
 ---
 
@@ -12,7 +12,7 @@ metadata:
 
 `aerospace-sidebar` shows notifications in the aerospace-sidebar app, a permanent panel on one edge of the main display. A notification stays listed until the user clicks or dismisses it, until it is older than the user's retention period (24 hours by default), or until the list holds more than its maximum (200 by default), which drops the least severe and oldest first. Rules the user writes can hide a notification on arrival or change its severity, so a delivered push is not guaranteed to be listed. Pushing a notification identical to a listed one (same title, subtitle, body, severity, icon, click action, choices and sender) stacks it onto that entry with a count; asked notifications (`notification ask`) never stack.
 
-Set `AGENT=1` for compact output: success prints `OK: …` (`notification url` prints the link instead), failures print one `ERR: <code>: <detail>` line to stderr (see [Exit codes and errors](#exit-codes-and-errors)), and help screens (`--help` on every command) are untruncated.
+Set `AGENT=1` for compact output: success prints `OK: …` (`notification url` prints the link instead), failures print one `ERR: <code>: <detail>` line to stderr (see [Exit codes and errors](#exit-codes-and-errors)), and help screens (`--help` on every command) are untruncated and start with an `ALERT:` line. `--generate-completion-script <bash|zsh|fish>` prints a completion script without it.
 
 ### notification push
 
@@ -35,12 +35,13 @@ Sends a notification to the running app over its control socket (`$(getconf DARW
 
 - A notification needs `--title` or `--body`.
 - `--key` stacks only pushes from the CLI onto each other, never onto cards from URLs. A card on which the user is typing a reply takes no keyed push; the push gets its own card. A whitespace-only key is refused.
+- `--title`, `--subtitle` and `--body` take the next argument whatever it starts with, so text may begin with `-`.
 - `--body` limits count the markdown as written. Without `--markdown`, `*` and backticks are ordinary characters.
 - Each value may take at most four UTF-8 bytes per character of its limit, and the whole request at most 65536 bytes as JSON (`too_large` otherwise); only stacked code points or control characters reach these first.
 - Without `--icon`, the notification shows the icon of the app the command runs in, read from `__CFBundleIdentifier`, else from `TERM_PROGRAM` (`Apple_Terminal`, `ghostty`, `iTerm.app`, `vscode`, `WarpTerminal`, `WezTerm`), else a terminal icon.
-- An unknown `--icon` id is not an error: the card falls back to the default icon with an `Invalid icon: <id>` note, and the command still prints `OK: pushed`.
+- An unknown `--icon` id is not an error: the card shows the icon of the app the command runs in, or none outside a known app, with an `Invalid icon: <id>` note, and the command still prints `OK: pushed`.
 - `--open` and `--run` are mutually exclusive. Without either, a click only dismisses the notification.
-- Choice values split at the first `=`: `--choice "Deploy=make deploy ENV=prod"` is the button `Deploy` running `make deploy ENV=prod`. A value without a title before its first `=` fails with `usage`; an empty command fails with `invalid`.
+- Choice values split at the first `=`: `--choice "Deploy=make deploy ENV=prod"` is the button `Deploy` running `make deploy ENV=prod`. A value without a title before its first `=` fails with `usage`; an empty command, `--run ""` included, fails with `invalid`.
 - At most 8 choices across `--choice`, `--reply` and `--choice-link`, with different titles (`invalid` otherwise). Clicking a button performs it and removes the card.
 - The reply text reaches the command only through `AEROSPACE_SIDEBAR_REPLY`; quote it in the command (`"$AEROSPACE_SIDEBAR_REPLY"`).
 - Choices are saved with the notification and keep working after the app relaunches.

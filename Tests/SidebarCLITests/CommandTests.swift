@@ -21,6 +21,30 @@ struct PushCommandTests {
         )])
     }
 
+    /// Text that starts with a dash, such as a list item, is a value and not an option.
+    @Test func takesTextThatStartsWithADash() async throws {
+        let sender = RecordingSender()
+
+        let result = await invoke([
+            "notification", "push", "--title", "-5 degrees", "--subtitle", "--dry-run", "--body", "- one\n- two",
+        ], sender: sender)
+
+        #expect(result.status == 0)
+        let payload = try #require(sender.payloads.first)
+        #expect([payload.title, payload.subtitle, payload.body] == ["-5 degrees", "--dry-run", "- one\n- two"])
+    }
+
+    /// A click that runs nothing is a mistake, such as an unset variable, so nothing is sent.
+    @Test func refusesAnEmptyCommand() async {
+        let sender = RecordingSender()
+
+        let result = await invoke(["notification", "push", "--title", "t", "--run", ""], agent: true, sender: sender)
+
+        #expect(result.status == 1)
+        #expect(result.errorOutput == "ERR: invalid: the command to run is empty\n")
+        #expect(sender.payloads.isEmpty)
+    }
+
     /// `--markdown` marks the body as markdown; without it the body is plain text, asterisks and all.
     @Test func marksTheBodyAsMarkdownOnRequest() async throws {
         let sender = RecordingSender()
@@ -193,7 +217,7 @@ struct PushCommandTests {
     }
 
     @Test(arguments: [
-        (CLIError.appNotInstalled, false, "[ERROR] The sidebar app is not installed. Build and launch it once with `just run`.\n"),
+        (CLIError.appNotInstalled, false, "[ERROR] The sidebar app is not installed. Get it from https://github.com/alexgorbatchev/aerospace-sidebar/releases/latest and open it once.\n"),
         (.appNotInstalled, true, "ERR: app_not_installed: no app registered for bundle id com.alexgorbatchev.aerospace-sidebar\n"),
         (.appDidNotStart(socketPath: "/Users/dev/tmp/s.sock"), false, "[ERROR] The sidebar app did not start in time. Launch it and try again.\n"),
         (.appDidNotStart(socketPath: "/Users/dev/tmp/s.sock"), true, "ERR: app_did_not_start: no listener on ~/tmp/s.sock after launch\n"),

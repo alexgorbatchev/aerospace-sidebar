@@ -144,8 +144,13 @@ struct AnnoyanceContent: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         NotificationCard(notification: notification, model: model, isHovered: hovered, hover: { hovered = $0 })
+                        // The panel covers the sidebar, where a note says so otherwise.
+                        if let problem = model.actionProblem {
+                            BlackoutHint(text: problem)
+                                .padding(.top, SidebarView.margin)
+                        }
                         if let hint = escape.hint {
-                            BlackoutEscapeHint(text: hint)
+                            BlackoutHint(text: hint)
                                 .padding(.top, SidebarView.margin)
                         }
                     }
@@ -162,9 +167,10 @@ struct AnnoyanceContent: View {
     }
 }
 
-/// What the blackout says about Escape, under the card in the sidebar's typography. A view of its own, because the
-/// `typography` that `AnnoyanceContent` applies reaches only the views inside it, never its own environment.
-struct BlackoutEscapeHint: View {
+/// What the blackout says under the card, about Escape or a command that did not start, in the sidebar's typography.
+/// A view of its own, because the `typography` that `AnnoyanceContent` applies reaches only the views inside it,
+/// never its own environment.
+struct BlackoutHint: View {
     let text: String
     @Environment(\.typography) private var typography
 
@@ -174,7 +180,7 @@ struct BlackoutEscapeHint: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(.regularMaterial, in: Capsule())
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: NotificationCard.cornerRadius))
     }
 }
 
@@ -194,7 +200,8 @@ extension NotificationCard {
             composingChanged: { model.setComposing($0, on: notification.id) },
             allowAppNotifications: model.appNotificationsAreOff(for: notification) ? { model.allowAppNotifications(for: notification.id) } : nil,
             isAllowingAppNotifications: model.allowingAppNotifications != nil,
-            hasLostChoices: model.hasLostChoices(notification)
+            hasLostChoices: model.hasLostChoices(notification),
+            today: model.today
         )
     }
 }

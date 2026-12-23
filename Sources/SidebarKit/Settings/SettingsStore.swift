@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import TOML
 
 /// Current settings, kept in sync with `config.toml` in both directions.
 ///
@@ -18,6 +19,12 @@ public final class SettingsStore {
     /// at launch.
     private var hasLoaded = false
     public private(set) var saveError: String?
+    /// The history limits to apply: those of `settings`, except while `config.toml` cannot tell. Applying limits
+    /// drops notifications for good, so defaults that only stand in for an invalid file at launch allow the largest
+    /// history, and a file that disappears leaves the limits as they were.
+    public private(set) var historyLimits: SidebarSettings.History
+    /// The settings before the save that failed, which `discardUnsaved()` goes back to.
+    @ObservationIgnored private var savedSettings: SidebarSettings?
     /// A font shown in place of the saved one while Settings edits it; never written to `config.toml`.
     public private(set) var fontPreview: SidebarSettings.Font?
     /// A background shown in place of the saved one while Settings edits it; never written to `config.toml`.
@@ -33,10 +40,13 @@ public final class SettingsStore {
     public init(file: SettingsFile) {
         self.file = file
         do {
-            settings = try file.load()
+            let loaded = try file.load()
+            settings = loaded
+            historyLimits = loaded.history
             hasLoaded = true
         } catch {
             settings = SidebarSettings()
+            historyLimits = .largest
             loadError = Self.describe(error)
         }
     }
@@ -97,23 +107,37 @@ public final class SettingsStore {
         do {
             try file.save(updated)
             saveError = nil
+            savedSettings = nil
             // The file now holds these settings, whatever made it invalid before.
             loadError = nil
             hasLoaded = true
         } catch {
+            savedSettings = savedSettings ?? settings
             saveError = Self.describe(error)
             Self.logger.error("Cannot save settings: \(self.saveError ?? "", privacy: .public)")
         }
-        apply(updated)
+        apply(updated, history: updated.history)
+    }
+
+    /// Takes back the settings of a save that failed, which apply although `config.toml` does not hold them.
+    public func discardUnsaved() {
+        guard let savedSettings else { return }
+        self.savedSettings = nil
+        saveError = nil
+        apply(savedSettings, history: savedSettings.history)
     }
 
     /// Re-reads `config.toml`.
     public func reload() {
         do {
+            let exists = file.exists
             let loaded = try file.load()
             loadError = nil
             hasLoaded = true
-            apply(loaded)
+            // The file holds other settings by now than before the save that failed.
+            savedSettings = nil
+            saveError = nil
+            apply(loaded, history: exists ? loaded.history : historyLimits)
         } catch {
             loadError = Self.describe(error)
             Self.logger.error("Cannot read settings: \(self.loadError ?? "", privacy: .public)")
@@ -139,11 +163,12 @@ public final class SettingsStore {
         watcher = nil
     }
 
-    private func apply(_ updated: SidebarSettings) {
-        guard updated != settings else { return }
+    private func apply(_ updated: SidebarSettings, history: SidebarSettings.History) {
+        guard updated != settings || history != historyLimits else { return }
         let font = self.font
         let background = self.background
         settings = updated
+        historyLimits = history
         onChange.forEach { $0(updated) }
         notifyIfFontChanged(from: font)
         notifyIfBackgroundChanged(from: background)
@@ -161,6 +186,8 @@ public final class SettingsStore {
         onBackgroundChange.forEach { $0(background) }
     }
 
+    /// `error` in words: a value's path and what is wrong with it, a TOML error's own description, or what the
+    /// system says about a file.
     static func describe(_ error: Error) -> String {
         if let error = error as? DecodingError {
             switch error {
@@ -175,9 +202,11 @@ public final class SettingsStore {
                 }
                 return path.isEmpty ? context.debugDescription : "\(path): \(context.debugDescription)"
             @unknown default:
-                return String(describing: error)
+                return error.localizedDescription
             }
         }
-        return String(describing: error)
+        // A TOML error's localized description does not say what is wrong, and a Foundation error's `description`
+        // starts with `Error Domain=NSCocoaErrorDomain Code=…`.
+        return (error as? TOMLDecodingError)?.description ?? error.localizedDescription
     }
 }

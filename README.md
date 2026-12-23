@@ -49,7 +49,7 @@
 - `aerospace-sidebar://` links can be opened by any app, and by web pages after your browser asks. They never carry commands, text fields or questions, and their links must be `http` or `https`.
 - Commands run in your login shell (`-lc`) in the directory where you ran `aerospace-sidebar`, with output discarded. A button's command gets the button's title in `AEROSPACE_SIDEBAR_CHOICE` and the text you sent in `AEROSPACE_SIDEBAR_REPLY`, never inside the command itself, so quote it like any variable.
 - A question's card goes when its command stops waiting (Ctrl-C or `--timeout`). Quitting the sidebar ends a waiting command with `no_answer`.
-- Icons come from [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font), bundled with the app. An unknown id leaves the card without an icon and adds an `Invalid icon: <id>` note; [`icon_map.json`](Resources/sketchybar-app-font/icon_map.json) lists every id.
+- Icons come from [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font), bundled with the app. An unknown id adds an `Invalid icon: <id>` note, and the card shows the icon of the app the command ran in, if any; [`icon_map.json`](Resources/sketchybar-app-font/icon_map.json) lists every id.
 
 ### Files
 
@@ -81,7 +81,7 @@ curl -sSL "https://github.com/alexgorbatchev/aerospace-sidebar/releases/download
 ln -sf ~/Applications/AerospaceSidebar.app/Contents/Helpers/aerospace-sidebar ~/.local/bin/aerospace-sidebar
 ```
 
-Run the same commands to update. Each release also has the command on its own as `aerospace-sidebar_<version>_darwin_arm64.tar.gz`.
+To update, quit the sidebar (`osascript -e 'quit app id "com.alexgorbatchev.aerospace-sidebar"'`), run the same commands, and open the app again. Each release also has the command on its own as `aerospace-sidebar_<version>_darwin_arm64.tar.gz`.
 
 # Setup
 
@@ -99,7 +99,7 @@ What each permission is for:
 
 Release builds are not signed with a developer certificate, so after each update, use the permission steps to grant access again. Setup removes old entries automatically; **Remove** only revokes access.
 
-To configure AeroSpace by hand, **Copy Settings** in Settings › Sidebar copies this, then run `aerospace reload-config`:
+To configure AeroSpace by hand, put these lines in your config's `[gaps]` table in place of its `outer.left` and `outer.right`, add the rule, and run `aerospace reload-config`. **Copy Settings** in Settings › Sidebar copies them with your sidebar's side and width and the gaps your config has now:
 
 ```toml
 [gaps]

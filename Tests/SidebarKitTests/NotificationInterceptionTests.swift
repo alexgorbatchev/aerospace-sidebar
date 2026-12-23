@@ -571,7 +571,9 @@ struct SystemNotificationInterceptorTests {
     @Test func expandsStacksInsteadOfReportingThem() {
         var now = Date(timeIntervalSince1970: 0)
         var received: [SidebarNotification] = []
-        let interceptor = SystemNotificationInterceptor(now: { now }) { received.append($0) }
+        let interceptor = SystemNotificationInterceptor(
+            now: { now }, listsNotification: { id in received.contains { $0.nativeIdentifiers.contains(id) } }
+        ) { received.append($0) }
         let stack = FakeElement.alertStack()
         let window = FakeElement.window(stack)
 
@@ -626,7 +628,7 @@ struct SystemNotificationInterceptorTests {
 
     /// A window is hidden only when every notification in it is intercepted, and only once.
     @Test func hidesEachWindowOnItsOwn() {
-        let interceptor = SystemNotificationInterceptor { _ in }
+        let interceptor = SystemNotificationInterceptor(listsNotification: { _ in true }) { _ in }
         let interactive = FakeElement.banner(id: "native")
         interactive.actions.append("Name:Snooze\nTarget:0x0\nSelector:(null)")
         let kept = FakeElement.window(interactive)
@@ -712,6 +714,32 @@ struct SystemNotificationInterceptorTests {
             declaresNoChoices: { declaringNone.contains(String($0.dropFirst("bundle.".count))) },
             onUnavailableChoices: { list.unavailable.append($0) }
         ) { list.notifications.append($0) }
+    }
+
+    /// A rule can hide a notification as it arrives, so no card ever lists it. One with buttons is then closed off
+    /// screen like any other, rather than shown by macOS after all: as an alert whose choices a card would offer, and
+    /// as a banner whose choices only its record would name.
+    @Test(arguments: [true, false])
+    func closesNotificationsWithButtonsThatNoCardLists(isAlert: Bool) {
+        var received = 0
+        let interceptor = SystemNotificationInterceptor(
+            bundleIdentifier: { "bundle.\($0)" },
+            leavesActionableToMacOS: { true },
+            listsNotification: { _ in false },
+            listsChoices: { _ in false },
+            declaresNoChoices: { _ in true }
+        ) { _ in received += 1 }
+        let item = isAlert ? FakeElement.alert(id: "a", choices: ["Approve"]) : FakeElement.banner(id: "a")
+        if !isAlert { item.actions.append("Name:Settings\nTarget:0x0\nSelector:(null)") }
+        let window = FakeElement.window(item)
+
+        #expect(interceptor.sweep(windows: [window], application: nil) == .pending)
+        #expect(window.position == SystemNotificationInterceptor.offScreen)
+        interceptor.sweep(windows: [window], application: nil)
+
+        #expect(received == 1)
+        #expect(window.position == SystemNotificationInterceptor.offScreen)
+        #expect(item.performed == ["Name:Close\nTarget:0x0\nSelector:(null)"])
     }
 
     /// macOS's request to let an app post notifications stays on screen, unlisted, and is never closed: its

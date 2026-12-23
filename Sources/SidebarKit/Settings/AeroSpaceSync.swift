@@ -1,15 +1,27 @@
 import AppKit
 import Observation
+import os
 
 /// Keeps the AeroSpace config in line with the sidebar's saved side and width, and reports on it to
 /// Settings. It runs from launch, whether or not Settings was ever opened.
 @MainActor
 @Observable
 public final class AeroSpaceSync {
+    private static let logger = Logger(category: "aerospace")
+
     public private(set) var state = AeroSpaceSetup.State.notFound
     /// Result of the last update or copy.
     public private(set) var message: String?
     public private(set) var isUpdating = false
+    /// Why the last automatic update left the config without the sidebar's strip; nil once one succeeds or the
+    /// config reserves it after all.
+    public private(set) var failure: String? {
+        didSet {
+            if failure != oldValue { onFailure(failure) }
+        }
+    }
+    /// Receives `failure` as it changes: nobody asked for an automatic update, so the sidebar says when one fails.
+    @ObservationIgnored public var onFailure: @MainActor (String?) -> Void = { _ in }
 
     @ObservationIgnored private let setup: AeroSpaceSetup
     @ObservationIgnored private let copy: @MainActor (String) -> Void
@@ -46,6 +58,11 @@ public final class AeroSpaceSync {
 
     public func refresh() {
         state = setup.state(for: sidebar())
+        if failure != nil, isConfigured || state == .notFound {
+            // Repaired by hand, or gone, so what the failed update reported no longer holds.
+            failure = nil
+            message = nil
+        }
     }
 
     /// Edits the config to reserve the saved sidebar and reloads AeroSpace, for Update Config. It tries again
@@ -53,7 +70,7 @@ public final class AeroSpaceSync {
     /// - Parameter rewritingBlock: Writes the managed block and reloads even when the config already
     ///   matches, for Write Again.
     public func update(rewritingBlock: Bool = false) async {
-        await performUpdate(rewritingBlock: rewritingBlock)
+        await performUpdate(rewritingBlock: rewritingBlock, isAutomatic: false)
         if isSyncPending {
             await sync()
         }
@@ -73,7 +90,7 @@ public final class AeroSpaceSync {
             isSyncPending = false
             refresh()
             guard case .ready(let analysis, let url) = state, !analysis.isConfigured, !wasRejected(url) else { continue }
-            await performUpdate(rewritingBlock: false)
+            await performUpdate(rewritingBlock: false, isAutomatic: true)
         } while isSyncPending
     }
 
@@ -94,7 +111,7 @@ public final class AeroSpaceSync {
         watchers = nil
     }
 
-    private func performUpdate(rewritingBlock: Bool) async {
+    private func performUpdate(rewritingBlock: Bool, isAutomatic: Bool) async {
         isUpdating = true
         defer { isUpdating = false }
         let sidebar = sidebar()
@@ -110,11 +127,15 @@ public final class AeroSpaceSync {
             case .updatedWhileStopped(let backup):
                 message = "Updated the config (previous one in \(backup.lastPathComponent)). AeroSpace is not running and reads it when it starts."
             }
+            failure = nil
         } catch {
             if case .rejected(_, let original) = error {
                 rejection = (original, sidebar)
             }
-            message = Self.describe(error)
+            let problem = Self.describe(error)
+            message = problem
+            Self.logger.error("Cannot update the AeroSpace config: \(problem, privacy: .public)")
+            if isAutomatic { failure = problem }
         }
         refresh()
     }
@@ -127,8 +148,8 @@ public final class AeroSpaceSync {
 
     /// Copies the TOML to add by hand.
     public func copySnippet() {
-        copy(AeroSpaceConfigEditor.snippet(for: sidebar()))
-        message = "Copied the AeroSpace settings. Put the block in your config's [gaps] table, add the rule, and run `aerospace reload-config`."
+        copy(setup.snippet(for: sidebar()))
+        message = "Copied the AeroSpace settings. Put the block in your config's [gaps] table, replacing its outer.left and outer.right lines, add the rule if there is one, and run `aerospace reload-config`."
     }
 
     /// Copies text to `pasteboard`, replacing what it holds. Settings copies to the general pasteboard;

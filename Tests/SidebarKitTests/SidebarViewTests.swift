@@ -513,6 +513,18 @@ struct SidebarViewTests {
         #expect(try after[1].zIndex() > zIndexBefore[1])
     }
 
+    /// A low card is dimmed as a whole, so secondary text on it would be dimmed twice.
+    @Test func lowCardsDimTheirDetailsOnlyOnce() throws {
+        func headerStyle(_ severity: NotificationSeverity) throws -> String {
+            let card = try card(SidebarNotification(source: "Sender", title: "t", severity: severity), hovered: false).inspect()
+            let header = try card.find(text: "Sender").find(ViewType.HStack.self, relation: .parent)
+            return String(describing: try header.foregroundStyleShapeStyle(HierarchicalShapeStyle.self))
+        }
+
+        #expect(try headerStyle(.low) == String(describing: HierarchicalShapeStyle.primary))
+        #expect(try headerStyle(.normal) == String(describing: HierarchicalShapeStyle.secondary))
+    }
+
     @Test func bodyOnlyNotificationOmitsTitle() throws {
         model.add(SidebarNotification(source: "s", title: "", body: "just a body"))
 
@@ -657,6 +669,41 @@ struct SidebarViewTests {
         #expect(throws: Never.self) { try sut.find(text: problem) }
         try sut.find(button: "Dismiss").tap()
         #expect(model.appNotificationsProblem == nil)
+    }
+
+    /// A command or link that did not start and an AeroSpace config the sidebar could not update each show a note.
+    @Test func notesFailedActionsAndAeroSpaceUpdates() throws {
+        performer.problem = "Cannot open https://a.example."
+        model.openLink(URL(string: "https://a.example")!)
+        #expect(throws: Never.self) { try view().inspect().find(text: "Cannot open https://a.example.") }
+        try view().inspect().find(button: "Dismiss").tap()
+        #expect(model.actionProblem == nil)
+
+        model.aeroSpaceProblem = "Cannot update the config: disk"
+        var opened: [SettingsGroup] = []
+        let sut = try view(openSettings: { opened.append($0) }).inspect()
+        #expect(throws: Never.self) { try sut.find(text: SidebarView.aeroSpaceNote) }
+        try sut.find(viewWithAccessibilityLabel: "Open Sidebar Settings").button().tap()
+        #expect(opened == [.sidebar])
+        try sut.find(button: "Dismiss").tap()
+        #expect(model.aeroSpaceProblem == nil)
+        #expect(throws: (any Error).self) { try view().inspect().find(text: SidebarView.aeroSpaceNote) }
+    }
+
+    /// A time alone would read as today's, so older cards name their weekday, and past a week their date.
+    @Test(arguments: [(0, ""), (1, "Mon"), (6, "Wed"), (7, "Nov 7"), (20, "Oct 25")])
+    func showsTheDayOfOlderCards(daysAgo: Int, day: String) throws {
+        let calendar = Calendar.current
+        // Tuesday, November 14, 2023.
+        let today = try #require(calendar.date(from: DateComponents(year: 2023, month: 11, day: 14)))
+        let arrival = try #require(calendar.date(byAdding: .day, value: -daysAgo, to: today.addingTimeInterval(9 * 3600 + 5 * 60)))
+        var sut = card(SidebarNotification(source: "cli", title: "Card", receivedAt: arrival), hovered: false)
+        sut.today = today
+
+        let texts = try sut.inspect().findAll(ViewType.Text.self).compactMap { try? $0.string(locale: Locale(identifier: "en_US")) }
+        let time = try #require(texts.first { $0.contains("9:05") }, "\(texts)")
+
+        #expect(day.isEmpty ? time.hasPrefix("9:05") : time.hasPrefix(day), "\(time)")
     }
 
     /// A card whose notification is known to have lost its buttons says so instead of dropping them silently; a

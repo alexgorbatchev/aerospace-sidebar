@@ -201,6 +201,23 @@ struct RulesPaneTests {
         RulesPane(editor: editor, history: { history }, close: {}, selection: selection)
     }
 
+    /// Every line of the editor is reserved, so selecting a rule does not resize the window.
+    @Test func paneKeepsItsHeightWhicheverRuleIsSelected() {
+        editor.draft.rules = [
+            .init(source: "^Slack$", action: .hide), .init(source: "^Mail$", action: .severity(.high), display: .jiggle), .init(source: "nothing", action: .hide),
+            .init(source: "(", action: .hide), .init(source: "^Slack$", action: .severity(.high), display: .jiggle), .init(),
+        ]
+        let heights = ([nil] + editor.draft.rules.indices.map(Optional.some)).map { selection in
+            var height: CGFloat = 0
+            let host = NSHostingView(rootView: pane(selection: selection).environment(\.reportPaneSize) { height = $0.height })
+            host.frame = NSRect(x: 0, y: 0, width: 560, height: 800)
+            host.layoutSubtreeIfNeeded()
+            return height
+        }
+
+        #expect(heights[0] > 0 && Set(heights).count == 1, "\(heights)")
+    }
+
     @Test func addsRemovesAndReordersRules() throws {
         editor.draft.rules = [Rule(source: "a"), Rule(source: "b")]
 
@@ -263,7 +280,7 @@ struct RulesPaneTests {
         try button.tap()
 
         #expect(editor.draft.rules == remaining)
-        #expect(!editor.isDirty)
+        #expect(editor.draft == store.settings)
     }
 
     /// One pop-up picks the action: hiding, apart from the severities below it.
@@ -307,11 +324,11 @@ struct RulesPaneTests {
         editor.draft.rules = [Rule(source: "slack"), Rule(title: "nothing"), Rule(title: "(")]
 
         #expect(pane().matches == "Select a rule to see its matches.")
-        #expect(pane(selection: 0).matches == "Matches 2 of the last 4 notifications:\nSlack: Alice\nSlack: Bob joined")
-        #expect(pane(selection: 1).matches == "Matches 0 of the last 4 notifications.")
+        #expect(pane(selection: 0).matches == "2 of the last 4 notifications:\nSlack: Alice\nSlack: Bob joined")
+        #expect(pane(selection: 1).matches == "0 of the last 4 notifications.")
         #expect(pane(selection: 2).matches.hasPrefix("This rule has an invalid title pattern: "))
         editor.draft.rules = [Rule(title: "slack")]
-        #expect(pane(selection: 0).matches == "Matches 1 of the last 4 notifications:\nNotification: Slack outage")
+        #expect(pane(selection: 0).matches == "1 of the last 4 notifications:\nNotification: Slack outage")
     }
 
     @Test func summarizesRulesInTheList() throws {

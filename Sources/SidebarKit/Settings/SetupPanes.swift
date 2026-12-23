@@ -12,7 +12,7 @@ struct PermissionsPane: View {
     var body: some View {
         SettingsPage {
             SettingsRow(label: "Accessibility") {
-                RemovableStep(remove: { Task { await onboarding.removeAccessibility() } }) {
+                RemovableStep(name: "Accessibility", remove: { Task { await onboarding.removeAccessibility() } }) {
                     SetupStep(title: "Open Accessibility", isDone: onboarding.accessibilityGranted, anchor: accessibilityAnchor) {
                         let sourceFrame = accessibilityAnchor.screenFrame
                         Task { await onboarding.authorize(.accessibility, from: sourceFrame) }
@@ -22,7 +22,7 @@ struct PermissionsPane: View {
             }
             SettingsHint(text: "Required to read and hide banners.")
             SettingsRow(label: "Full Disk Access") {
-                RemovableStep(remove: { Task { await onboarding.removeFullDiskAccess() } }) {
+                RemovableStep(name: "Full Disk Access", remove: { Task { await onboarding.removeFullDiskAccess() } }) {
                     SetupStep(title: "Open Full Disk Access", isDone: onboarding.fullDiskAccess == .granted, anchor: fullDiskAccessAnchor) {
                         let sourceFrame = fullDiskAccessAnchor.screenFrame
                         Task { await onboarding.authorize(.fullDiskAccess, from: sourceFrame) }
@@ -32,8 +32,9 @@ struct PermissionsPane: View {
             }
             SettingsHint(text: "Optional. Lists notifications that showed no banner.")
             SettingsHint(text: fullDiskAccessWarning, color: .orange, wraps: true)
+            SettingsHint(text: "Both permission steps remove the old entry first.")
             SettingsRow(label: "Open at login") {
-                RemovableStep(remove: removeLoginItem) {
+                RemovableStep(name: "Login Item", remove: removeLoginItem) {
                     switch onboarding.loginItem {
                     case .requiresApproval:
                         SetupStep(title: "Open Login Items", isDone: false, action: onboarding.openLoginItemsSettings)
@@ -43,7 +44,6 @@ struct PermissionsPane: View {
                 }
             }
             SettingsHint(text: loginHint)
-            SettingsHint(text: "Permission setup removes old entries before opening System Settings.", wraps: true)
             SettingsHint(text: onboarding.message, wraps: true)
         }
         // Permissions and login items change in System Settings while this window is open.
@@ -77,6 +77,8 @@ struct PermissionsPane: View {
 /// A step with its Remove button beside it, when there is something to remove. In an accessory column,
 /// long hints spanning both columns would widen the step column and push the button away from its step.
 struct RemovableStep<Step: View>: View {
+    /// What Remove removes, for VoiceOver, which reads the button without the row's label.
+    let name: String
     let remove: (() -> Void)?
     @ViewBuilder let step: () -> Step
 
@@ -87,6 +89,7 @@ struct RemovableStep<Step: View>: View {
             step()
             if let remove {
                 Button("Remove", font: typography.font(.body), action: remove)
+                    .accessibilityLabel("Remove \(name)")
             }
         }
         // The grid would otherwise squeeze the step to fit, truncating its buttons.

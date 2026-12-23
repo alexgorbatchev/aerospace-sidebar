@@ -560,6 +560,52 @@ struct NotificationCenterMonitorTests {
         #expect(harness.monitor.isWaitingToReattach)
     }
 
+    /// NotificationCenter can take seconds to answer after a wake. The observation from before still reports its
+    /// events, so interception goes on with it while attaching is tried again.
+    @Test func keepsItsObservationWhenAttachingAgainFails() throws {
+        let harness = Harness()
+        harness.monitor.start()
+        defer { harness.monitor.stop() }
+        let handler = try #require(harness.platform.handler)
+        harness.platform.observeSucceeds = false
+
+        harness.workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+
+        #expect(harness.monitor.isWaitingToReattach)
+        #expect(harness.statuses == [.active])
+        let banner = FakeElement.banner()
+        harness.platform.windowsByPID[42] = [FakeElement.window(banner)]
+        handler(banner)
+        #expect(harness.received.count == 1)
+
+        // Another process has no observation to fall back on.
+        harness.platform.pid = 99
+        harness.workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        #expect(harness.statuses == [.active, .notificationCenterUnavailable])
+    }
+
+    /// A NotificationCenter too slow to list its windows has not lost its notifications: the sweep is made again
+    /// instead of taking the hidden ones for gone.
+    @Test func sweepsAgainWhenNotificationCenterDoesNotAnswer() throws {
+        let harness = Harness()
+        harness.monitor.start()
+        defer { harness.monitor.stop() }
+        let handler = try #require(harness.platform.handler)
+        let banner = FakeElement.banner()
+        harness.platform.windowsByPID[42] = [FakeElement.window(banner)]
+        harness.platform.answers = false
+
+        handler(banner)
+        harness.now += NotificationCenterMonitor.settleDuration + 1
+        harness.monitor.sweepAgain()
+        #expect(harness.received.isEmpty)
+        #expect(harness.monitor.isSweeping)
+
+        harness.platform.answers = true
+        harness.monitor.sweepAgain()
+        #expect(harness.received.count == 1)
+    }
+
     /// Launch notifications alone miss NotificationCenter relaunches, so its exit is watched and the
     /// monitor attaches to the next NotificationCenter process.
     @Test func reattachesAfterNotificationCenterExits() async throws {
@@ -1009,7 +1055,7 @@ struct SystemAccessibilityTests {
             _ = application.position
         } else {
             #expect(application.position == nil)
-            #expect(platform.windows(ofProcess: pid).isEmpty)
+            #expect((platform.windows(ofProcess: pid) ?? []).isEmpty)
         }
         let observation = platform.observe(process: pid) { _ in }
         if trusted {
@@ -1050,10 +1096,29 @@ struct SystemAccessibilityTests {
         #expect(clock == nil || clock?.string(kAXIdentifierAttribute) == SystemAccessibility.clockIdentifier)
     }
 
+    /// An observer the process did not take would report nothing, so it counts as none. A notification the element
+    /// does not support leaves the others reporting.
+    @Test(.enabled(if: dockPID != nil, "requires a logged-in session"), arguments: [
+        (AXError.cannotComplete, false), (.invalidUIElement, false), (.apiDisabled, false),
+        (.notificationUnsupported, true), (.success, true),
+    ])
+    func observesOnlyAProcessThatTakesTheNotifications(error: AXError, observes: Bool) throws {
+        let pid = try #require(Self.dockPID)
+        var asked = 0
+
+        let observation = AXNotificationObservation(pid: pid, add: { _, _, _, _ in
+            asked += 1
+            return error
+        }, handler: { _ in })
+
+        #expect((observation != nil) == observes)
+        #expect((asked > 1) == observes)
+    }
+
     @Test func refusesInvalidProcess() {
         let element = AXElement(AXUIElementCreateApplication(-1))
 
-        #expect(platform.windows(ofProcess: -1).isEmpty)
+        #expect((platform.windows(ofProcess: -1) ?? []).isEmpty)
         #expect(platform.observe(process: -1) { _ in } == nil)
         #expect(platform.application(ofProcess: -1)?.bool("AXExpanded") == nil)
         #expect(element.string(kAXRoleAttribute) == nil)

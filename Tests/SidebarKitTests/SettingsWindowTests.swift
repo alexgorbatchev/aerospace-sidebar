@@ -20,11 +20,11 @@ struct SettingsEditorTests {
         let editor = SettingsEditor(store: store)
 
         editor.draft.history.maxCount = 500
-        #expect(editor.isDirty)
+        #expect(editor.draft != store.settings)
         #expect(store.settings.history.maxCount == 200)
 
         #expect(editor.save())
-        #expect(!editor.isDirty)
+        #expect(editor.draft == store.settings)
         #expect(try store.file.load().history.maxCount == 500)
         #expect(editor.status == nil)
     }
@@ -158,7 +158,7 @@ struct SettingsEditorTests {
 
         #expect(editor.save())
         #expect(try store.file.load() == SidebarSettings(sidebar: .init(width: 400), rules: [rule]))
-        #expect(!editor.isDirty)
+        #expect(editor.draft == store.settings)
     }
 
     /// A group edited in Settings and changed in the file is replaced only by saving again after a warning.
@@ -272,6 +272,38 @@ struct SettingsEditorTests {
         #expect(editor.status == nil)
         #expect(editor.save())
         #expect(try store.file.load() == SidebarSettings(sidebar: .init(width: 320), history: .init(maxCount: 300)))
+    }
+
+    /// Cancel after a save that failed takes back the settings it applied, which the file does not hold.
+    @Test func revertTakesBackAFailedSave() throws {
+        try FileManager.default.createDirectory(at: store.file.url, withIntermediateDirectories: true)
+        try directory.write("", to: "config.toml/occupied")
+        let editor = SettingsEditor(store: store)
+        let saved = store.settings
+        editor.draft.history.maxCount = 300
+        #expect(!editor.save())
+        editor.draft.history.maxCount = 400
+        #expect(!editor.save())
+        #expect(store.settings.history.maxCount == 400)
+
+        editor.revert()
+
+        #expect(store.settings == saved)
+        #expect(store.saveError == nil)
+        #expect(editor.draft == saved)
+    }
+
+    /// A font the file names that this Mac does not have keeps no other setting from being saved, and stays named.
+    @Test func savesOtherSettingsWithAMissingFontFromTheFile() throws {
+        try directory.write("[font]\nname = \"No Such Font\"\n", to: "config.toml")
+        store.reload()
+        let editor = SettingsEditor(store: store)
+        editor.draft.history.maxCount = 300
+
+        #expect(editor.save())
+
+        #expect(try store.file.load().history.maxCount == 300)
+        #expect(try store.file.load().font.name == "No Such Font")
     }
 
     /// Once the cause of a failed save is gone, saving the same draft again writes it.
@@ -431,6 +463,17 @@ struct SettingsPaneTests {
         #expect(permissions.resets == [.accessibility, .fullDiskAccess])
         #expect(onboarding.fullDiskAccess == .granted)
         #expect(onboarding.message == "Cannot remove AerospaceSidebar from Full Disk Access: tccutil: Failed to reset SystemPolicyAllFiles")
+    }
+
+    /// VoiceOver reads a button without its row's label, so each Remove names what it removes.
+    @Test func removeButtonsNameWhatTheyRemove() throws {
+        loginItems.status = .enabled
+        onboarding.refresh()
+        let sut = try permissionsPane().inspect()
+
+        for name in ["Accessibility", "Full Disk Access", "Login Item"] {
+            #expect(try sut.find(viewWithAccessibilityLabel: "Remove \(name)").button().labelView().text().string() == "Remove")
+        }
     }
 
     @Test func permissionsManageLoginItem() throws {
@@ -746,6 +789,38 @@ struct SettingsPaneTests {
         #expect(throws: (any Error).self) { try sut.find(ViewType.Stepper.self) }
     }
 
+    /// The arrows have a baseline of their own, which must not move the number off its row's at large sizes.
+    @Test func arrowsLeaveTheNumberOnItsRowsBaseline() throws {
+        _ = NSApplication.shared
+        let typography = Typography(.init(size: 32))
+        let host = NSHostingView(rootView: HStack(alignment: .firstTextBaseline) {
+            TextField("Plain", text: .constant("1")).frame(width: 100)
+            NumberField(title: "Interval", value: .constant(5), stepRange: 1...9, unit: "minutes")
+        }
+        .environment(\.typography, typography)
+        .font(typography.font(.body)))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+
+        let fields = Self.subviews(of: host).compactMap { $0 as? NSTextField }
+        let middles = fields.map { $0.convert($0.bounds, to: host).midY }
+        #expect(middles.count == 2)
+        #expect(abs(middles[0] - middles[1]) < 0.6)
+        let stepper = try #require(Self.subviews(of: host).compactMap { $0 as? NSStepper }.first)
+        #expect(stepper.frame.height > NSStepper(frame: .zero).intrinsicContentSize.height)
+    }
+
+    /// A text that may truncate gives way to anything beside it in the grid, however much width is free, so the
+    /// row holds on to the path's width.
+    @Test func settingsFilePathShowsWholeWhenItFits() {
+        let path = "/tmp/aerospace-sidebar-settings/config.toml"
+        let row = Grid { SettingsFileRow(label: "Settings file", url: URL(fileURLWithPath: path), reveal: { _ in }) }
+
+        let narrowest = NSHostingController(rootView: row).sizeThatFits(in: .zero).width
+        let typography = Typography(.init())
+        #expect(narrowest >= typography.width(of: "Settings file:", .body) + typography.width(of: path, .subheadline))
+    }
+
     @Test func fontSizeArrowsStepWithinRange() throws {
         _ = NSApplication.shared
         let host = NSHostingView(rootView: appearance())
@@ -863,7 +938,7 @@ struct SettingsWindowControllerTests {
         #expect(abs(controller.window.frame.midX - screen.midX) <= 1)
         #expect(abs(controller.window.frame.midY - screen.midY) <= 1)
 
-        let moved = NSPoint(x: screen.minX + 10, y: screen.minY + 10)
+        let moved = NSPoint(x: screen.minX + 10, y: screen.maxY - controller.window.frame.height)
         controller.window.setFrameOrigin(moved)
         controller.show()
         #expect(controller.window.frame.origin == moved)
@@ -923,7 +998,7 @@ struct SettingsWindowControllerTests {
     }
 
     /// The window fits the largest pane, so picking another group in the sidebar keeps its size.
-    @Test func everyGroupShowsInOneWindowSize() throws {
+    @Test func everyGroupShowsInOneWindowSize() async throws {
         _ = NSApplication.shared
         let directory = try TemporaryDirectory()
         let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
@@ -935,6 +1010,9 @@ struct SettingsWindowControllerTests {
         for group in SettingsGroup.allCases {
             controller.navigation.selection = group
             let pane = try #require(controller.tabs.tabViewItems[group.rawValue].viewController)
+            // A pane that measures itself anew once shown resizes the window on the next main-queue turn.
+            pane.view.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { turn in DispatchQueue.main.async { turn.resume() } }
 
             #expect(controller.tabs.selectedTabViewItemIndex == group.rawValue)
             #expect(controller.window.title == group.title)
@@ -1077,11 +1155,141 @@ struct SettingsWindowControllerTests {
         )
     }
 
-    @Test func resizesWithFontSizeKeepingTopEdge() throws {
+    /// Panes in a large font can need more room than the screen has. The window then takes the screen and its panes
+    /// scroll above their Cancel and Save buttons, which must stay within reach; it returns to its size with the font.
+    @Test func growsNoLargerThanItsScreen() async throws {
+        _ = NSApplication.shared
+        let screen = CGRect(x: 0, y: 40, width: 1400, height: 900)
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let controller = SettingsWindowController.forTesting(store: store, aeroSpace: .fake(store: store, home: directory.url), sidebarScreenFrame: { screen })
+        controller.show(.rules)
+        defer { controller.window.close() }
+        let before = controller.window.frame
+
+        store.preview(font: SidebarSettings.Font(size: 32))
+
+        #expect(controller.paneSizes.values.contains { $0.height > screen.height })
+        #expect(controller.window.frame == screen)
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        let pane = controller.tabs.tabViewItems[SettingsGroup.rules.rawValue].viewController?.view
+        #expect(try #require(pane).frame.height <= screen.height)
+
+        store.preview(font: nil)
+        // Some panes report the preview's measurements until SwiftUI's next update.
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(2))
+        while clock.now < deadline, controller.window.frame != before {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(controller.window.frame == before)
+    }
+
+    /// A window the user moved near the bottom grows down from its top edge only as far as the screen goes.
+    @Test func growingKeepsTheButtonsOnTheScreen() throws {
+        _ = NSApplication.shared
+        let screen = CGRect(x: 0, y: 40, width: 1600, height: 1000)
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let controller = SettingsWindowController.forTesting(store: store, aeroSpace: .fake(store: store, home: directory.url), sidebarScreenFrame: { screen })
+        controller.show()
+        defer { controller.window.close() }
+        controller.window.setFrameOrigin(NSPoint(x: screen.minX + 10, y: screen.minY + 10))
+        let height = controller.window.frame.height
+
+        store.update { $0.font.size = 18 }
+
+        #expect(controller.window.frame.height > height)
+        #expect(controller.window.frame.minY == screen.minY)
+    }
+
+    /// Return saves and Escape cancels, as in any macOS dialog. The window gets the key equivalents, as from AppKit.
+    @Test func returnSavesAndEscapeCancels() throws {
         _ = NSApplication.shared
         let directory = try TemporaryDirectory()
         let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
         let controller = SettingsWindowController.forTesting(store: store, aeroSpace: .fake(store: store, home: directory.url))
+        defer { controller.window.close() }
+        func press(_ characters: String, keyCode: UInt16) throws -> Bool {
+            controller.window.contentView?.layoutSubtreeIfNeeded()
+            return controller.window.performKeyEquivalent(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: controller.window.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
+            )))
+        }
+
+        controller.show(.history)
+        controller.editor.draft.history.maxCount = 300
+        #expect(try press("\u{1b}", keyCode: 53))
+        #expect(!controller.window.isVisible)
+        #expect(controller.editor.draft == store.settings && store.settings.history.maxCount == 200)
+
+        controller.show(.history)
+        controller.editor.draft.history.maxCount = 300
+        #expect(try press("\r", keyCode: 36))
+        #expect(!controller.window.isVisible)
+        #expect(store.settings.history.maxCount == 300)
+    }
+
+    /// Settings minimized to the Dock is still open: opening it again brings it back with its edits.
+    @Test func showingAMinimizedWindowKeepsItsDraft() throws {
+        _ = NSApplication.shared
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let controller = SettingsWindowController.forTesting(
+            store: store, aeroSpace: .fake(store: store, home: directory.url), panelType: MinimizablePanel.self
+        )
+        controller.show()
+        defer { controller.window.close() }
+        controller.editor.draft.sidebar.width = 420
+        let window = try #require(controller.window as? MinimizablePanel)
+        window.isInDock = true
+        window.orderOut(nil)
+
+        controller.show(.sidebar)
+
+        #expect(!window.isInDock)
+        #expect(window.isVisible)
+        #expect(controller.editor.draft.sidebar.width == 420)
+    }
+
+    /// The app is never active, and AppKit shows tooltips in an inactive app only where a window asks for them.
+    @Test func showsTooltipsAlthoughTheAppIsInactive() throws {
+        _ = NSApplication.shared
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let controller = SettingsWindowController.forTesting(store: store, aeroSpace: .fake(store: store, home: directory.url))
+
+        #expect(controller.window.allowsToolTipsWhenApplicationIsInactive)
+    }
+
+    /// The open font panel follows a size typed in Settings, which its next pick would otherwise undo.
+    @Test func fontPanelFollowsTheDraft() throws {
+        _ = NSApplication.shared
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        let panel = TestPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        let controller = SettingsWindowController.forTesting(
+            store: store, aeroSpace: .fake(store: store, home: directory.url), fontChooser: FontChooser(panel: { panel })
+        )
+        controller.show(.appearance)
+        defer { controller.window.close() }
+        controller.chooseFont()
+
+        controller.editor.draft.font.size = 19
+
+        #expect(NSFontManager.shared.selectedFont?.pointSize == 19)
+    }
+
+    @Test func resizesWithFontSizeKeepingTopEdge() throws {
+        _ = NSApplication.shared
+        let directory = try TemporaryDirectory()
+        let store = SettingsStore(file: SettingsFile(url: directory.url.appendingPathComponent("config.toml")))
+        // Room for the largest pane at 26 pt below the window's top edge, on any machine.
+        let controller = SettingsWindowController.forTesting(
+            store: store, aeroSpace: .fake(store: store, home: directory.url),
+            sidebarScreenFrame: { CGRect(x: -5000, y: -5000, width: 10000, height: 10000) }
+        )
         let before = controller.window.frame
 
         store.update { $0.font.size = 26 }
@@ -1091,5 +1299,17 @@ struct SettingsWindowControllerTests {
         #expect(abs(controller.tabs.view.frame.width - width) <= 1)
         #expect(controller.window.frame.maxY == before.maxY)
         #expect(controller.window.frame.minX == before.minX)
+    }
+}
+
+/// A `TestPanel` that says it is in the Dock while a test says so, without going there.
+final class MinimizablePanel: TestPanel {
+    var isInDock = false
+
+    override var isMiniaturized: Bool { isInDock }
+
+    override func deminiaturize(_ sender: Any?) {
+        isInDock = false
+        orderFrontRegardless()
     }
 }

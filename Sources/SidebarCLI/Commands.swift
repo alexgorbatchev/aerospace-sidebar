@@ -30,13 +30,14 @@ struct NotificationCommand: AsyncParsableCommand {
 
 /// What a notification says, shared by `notification push`, `notification ask` and `notification url`.
 struct NotificationContent: ParsableArguments {
-    @Option(help: "Bold first line.")
+    // Text may start with a dash, like a list item or a negative number, so these take whatever follows them.
+    @Option(parsing: .unconditional, help: "Bold first line.")
     var title = ""
 
-    @Option(help: "Line under the title.")
+    @Option(parsing: .unconditional, help: "Line under the title.")
     var subtitle = ""
 
-    @Option(help: "Main text, up to 4096 characters.")
+    @Option(parsing: .unconditional, help: "Main text, up to 4096 characters.")
     var body = ""
 
     @Flag(help: "Render the body as markdown: bold, italic, code, strikethrough and http or https links.")

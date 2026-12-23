@@ -385,6 +385,7 @@ struct SidebarRequestTests {
         (.emptyChoiceTitle, "a choice needs a title"),
         (.duplicateChoice("Yes"), "two choices are titled 'Yes'"),
         (.tooManyChoices(limit: 8), "at most 8 choices"),
+        (.missingCommand, "command to run is empty"),
         (.missingChoiceCommand("Deploy"), "'Deploy' needs a command"),
         (.linkChoiceAsksForText("Docs"), "'Docs' opens a link"),
         (.invalidChoiceItem("Docs"), "expected TITLE=URL"),

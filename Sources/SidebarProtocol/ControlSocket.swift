@@ -49,7 +49,7 @@ public enum AnswerError: Error, Equatable, Sendable {
     case noAnswer(String)
 }
 
-/// Why `UnixSocket.exchange` failed, by how far the request got. Only a request that never reached the
+/// Why `UnixSocket.send` failed, by how far the request got. Only a request that never reached the
 /// server may be sent again: once it has been sent in full, the server may have handled it.
 public enum ExchangeError: Error, Equatable, Sendable {
     /// The encoded request is larger than the server reads (`UnixSocket.maxMessageSize`); nothing was sent.
@@ -150,16 +150,6 @@ public enum UnixSocket {
     }
 
     static let newline = UInt8(ascii: "\n")
-
-    /// Sends one request and waits for the reply, on a Dispatch thread (see `onBlockingQueue`).
-    /// - Throws: `ExchangeError`, which tells whether the server may have received the request.
-    public static func exchange(
-        _ request: ControlRequest,
-        path: String,
-        timeout: timeval = clientTimeout
-    ) async throws -> ControlResponse {
-        try await send(request, path: path, timeout: timeout).response
-    }
 
     /// Sends one request and reads the reply, on a Dispatch thread, keeping the connection open for the answer
     /// an ask request waits for (`ControlConnection.answer(within:)`).

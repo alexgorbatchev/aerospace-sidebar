@@ -19,6 +19,8 @@ struct PopUpPicker<Value: Hashable>: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        // A push bezel keeps its height whatever the font, so large titles would run over its edges.
+        button.bezelStyle = .flexiblePush
         button.target = context.coordinator
         button.action = #selector(Coordinator.select(_:))
         button.setAccessibilityLabel(title)

@@ -155,6 +155,18 @@ struct AeroSpaceConfigEditorTests {
         #expect(try AeroSpaceConfigEditor.apply(to: result, sidebar: Self.right, rewritingBlock: true) == result)
     }
 
+    /// The TOML to add by hand keeps the gaps the config has, and leaves out a rule it has already.
+    @Test func snippetKeepsTheConfigsGaps() {
+        let text = "[gaps]\nouter.left = 8\nouter.right = [{ monitor.secondary = 12 }, 6]\n"
+        let snippet = AeroSpaceConfigEditor.snippet(for: Self.left, addingTo: text)
+
+        #expect(snippet.contains("outer.left = [{ monitor.main = 308 }, 8]"))
+        #expect(snippet.contains("outer.right = [{ monitor.secondary = 12 }, 6]"))
+        #expect(snippet.contains(AeroSpaceConfigEditor.floatRule))
+        #expect(!AeroSpaceConfigEditor.snippet(for: Self.left, addingTo: text + "\n" + AeroSpaceConfigEditor.floatRule + "\n")
+            .contains(AeroSpaceConfigEditor.floatRule))
+    }
+
     @Test func snippetConfiguresAnEmptyGapsTable() {
         let snippet = AeroSpaceConfigEditor.snippet(for: Self.left)
 
@@ -225,7 +237,8 @@ struct AeroSpaceSetupTests {
 
         try home.write("", to: ".aerospace.toml")
         guard case .unreadable(let reason) = setup().state(for: Self.sidebar) else { Issue.record("not unreadable"); return }
-        #expect(reason.contains("ambiguous"))
+        #expect(reason.hasPrefix("AeroSpace finds more than one config, "))
+        #expect(reason.contains("/.aerospace.toml and ") && reason.hasSuffix("/aerospace.toml; keep one."))
     }
 
     /// AeroSpace checks the config before and after the edit, then reloads it.

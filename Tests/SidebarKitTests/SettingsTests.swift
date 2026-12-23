@@ -426,8 +426,69 @@ struct SettingsStoreTests {
         #expect(throws: (any Error).self) { try store.startWatching() }
     }
 
-    @Test func describesNonDecodingErrors() {
-        #expect(SettingsStore.describe(CocoaError(.fileReadNoPermission)).contains("CocoaError"))
+    /// Settings shows load and save errors in words, never as an error's domain and code.
+    @Test func describesNonDecodingErrors() throws {
+        let missing = SettingsFile(url: directory.url)
+        let unreadable = #expect(throws: (any Error).self) { try missing.load() }
+        #expect(SettingsStore.describe(try #require(unreadable)) == unreadable?.localizedDescription)
+        #expect(!SettingsStore.describe(CocoaError(.fileReadNoPermission)).contains("Domain"))
+
+        try directory.write("[sidebar\n", to: "config.toml")
+        let syntax = try #require(SettingsStore(file: file).loadError)
+        #expect(syntax.contains("line 1"), "\(syntax)")
+    }
+
+    /// Applying history limits drops notifications for good, so the defaults that stand in for an invalid file at
+    /// launch must not: the limits allow the most until the file loads.
+    @Test func anInvalidFileAtLaunchLimitsNoHistory() throws {
+        try directory.write("[history]\nretention_hours = 200\nmax_cuont = 1000\n", to: "config.toml")
+        let store = SettingsStore(file: file)
+        #expect(store.settings.history == SidebarSettings.History())
+        #expect(store.historyLimits == .largest)
+        var limits: [SidebarSettings.History] = []
+        store.observe { _ in limits.append(store.historyLimits) }
+
+        try directory.write("[history]\nretention_hours = 24\nmax_count = 200\n", to: "config.toml")
+        store.reload()
+
+        // The loaded limits apply although `settings` did not change.
+        #expect(store.historyLimits == SidebarSettings.History())
+        #expect(limits.last == SidebarSettings.History())
+    }
+
+    /// A file that disappears, as while a dotfiles checkout replaces it, leaves the history limits alone; one that
+    /// is written again without them takes the defaults.
+    @Test func aMissingFileKeepsTheHistoryLimits() throws {
+        let long = SidebarSettings.History(retentionHours: 200, maxCount: 1000)
+        try directory.write("[history]\nretention_hours = 200\nmax_count = 1000\n", to: "config.toml")
+        let store = SettingsStore(file: file)
+        #expect(store.historyLimits == long)
+
+        try FileManager.default.removeItem(at: file.url)
+        store.reload()
+        #expect(store.settings.history == SidebarSettings.History())
+        #expect(store.historyLimits == long)
+
+        try directory.write("", to: "config.toml")
+        store.reload()
+        #expect(store.historyLimits == SidebarSettings.History())
+    }
+
+    /// A file that loads again holds what applies, so an older save's failure no longer holds.
+    @Test func reloadingClearsASaveFailure() throws {
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        try directory.write("", to: "config.toml/occupied")
+        let store = SettingsStore(file: file)
+        store.update { $0.history.maxCount = 300 }
+        #expect(store.saveError != nil)
+
+        try FileManager.default.removeItem(at: file.url)
+        try directory.write("[history]\nmax_count = 400\n", to: "config.toml")
+        store.reload()
+
+        #expect(store.saveError == nil)
+        store.discardUnsaved()
+        #expect(store.settings.history.maxCount == 400)
     }
 }
 

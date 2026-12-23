@@ -161,7 +161,8 @@ public struct NotificationPayload: Codable, Equatable, Sendable {
 
     /// - Throws: `SidebarRequestError` when both title and body are empty, a field, the action's included,
     ///   exceeds its limit in characters or `maxBytesPerCharacter` times that in UTF-8 bytes, `key` holds a NUL or
-    ///   only whitespace, or there are more than `maxChoices` choices or two with one title.
+    ///   only whitespace, a `run` action has no command, or there are more than `maxChoices` choices or two with one
+    ///   title.
     public init(
         title: String = "",
         subtitle: String = "",
@@ -192,6 +193,7 @@ public struct NotificationPayload: Codable, Equatable, Sendable {
                 ("workingDirectory", workingDirectory, Self.maxWorkingDirectoryLength, true),
             ]
         }
+        if case .run("", _) = action { throw .missingCommand }
         for (field, value, limit, forProcess) in [
             ("title", title, Self.maxTitleLength, false),
             ("subtitle", subtitle, Self.maxSubtitleLength, false),
@@ -269,6 +271,8 @@ public enum SidebarRequestError: Error, Equatable, Sendable {
     case emptyChoiceTitle
     case duplicateChoice(String)
     case tooManyChoices(limit: Int)
+    /// A click runs an empty command.
+    case missingCommand
     case missingChoiceCommand(String)
     case linkChoiceAsksForText(String)
     /// A choice in a `choice=TITLE=URL` query item without the `=` between title and URL.
@@ -304,6 +308,7 @@ extension SidebarRequestError: CustomStringConvertible {
         case .emptyChoiceTitle: "a choice needs a title"
         case .duplicateChoice(let title): "two choices are titled '\(title)'"
         case .tooManyChoices(let limit): "a notification takes at most \(limit) choices"
+        case .missingCommand: "the command to run is empty"
         case .missingChoiceCommand(let title): "choice '\(title)' needs a command"
         case .linkChoiceAsksForText(let title): "choice '\(title)' opens a link and cannot ask for text"
         case .invalidChoiceItem(let value): "'\(value)' is not a choice, expected TITLE=URL"

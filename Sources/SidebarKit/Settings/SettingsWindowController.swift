@@ -145,10 +145,15 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         // Panels hide when their app deactivates by default; this app is never active.
         window.hidesOnDeactivate = false
+        // For the same reason AppKit would show no tooltip in it.
+        window.allowsToolTipsWhenApplicationIsInactive = true
         window.delegate = self
         sizePanes()
         // Text sizes follow the font, previewed or saved, so the panes grow and shrink with it.
-        store.observeFont { [weak self] _ in self?.sizePanes() }
+        store.observeFont { [weak self] font in
+            self?.sizePanes()
+            self?.fontChooser.follow(font)
+        }
     }
 
     /// Opens on `group`, centered on the sidebar's screen with a fresh draft and status. An open window only
@@ -157,8 +162,12 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         onboarding.refresh()
         aeroSpace.refresh()
         navigation.selection = group
-        if !window.isVisible {
+        if window.isMiniaturized {
+            // In the Dock it counts as not visible, but it is still open, with its edits.
+            window.deminiaturize(nil)
+        } else if !window.isVisible {
             editor.revert()
+            onboarding.clearMessage()
             centersOnNextSize = true
             sizeWindow()
             // Until the panes report their sizes, center the window at the size it has.
@@ -219,7 +228,8 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Fits the window to the largest pane and the group list, keeping its top edge in place, so switching
-    /// groups does not resize it.
+    /// groups does not resize it. It grows no larger than the sidebar's screen, which large fonts would exceed:
+    /// the panes then scroll above their Cancel and Save buttons (`SettingsPage`).
     private func sizeWindow() {
         // Panes report their sizes as they load, before the window has its content, and in the running app
         // after the event that created it. Sizing from some of them, or before the split view has laid out
@@ -236,12 +246,19 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         let paneArea = detail.view.safeAreaRect.size
         let sidebarArea = sidebarItem.viewController.view.frame.height
         guard paneArea.width > 0, paneArea.height > 0, sidebarArea > 0 else { return }
-        let width = window.frame.width - paneArea.width + pane.width
-        let height = max(window.frame.height - paneArea.height + pane.height, window.frame.height - sidebarArea + sidebarHeight)
+        let screen = sidebarScreenFrame()
+        let width = min(window.frame.width - paneArea.width + pane.width, screen?.width ?? .infinity)
+        let height = min(
+            max(window.frame.height - paneArea.height + pane.height, window.frame.height - sidebarArea + sidebarHeight),
+            screen?.height ?? .infinity
+        )
         var frame = NSRect(x: window.frame.minX, y: window.frame.maxY - height, width: width, height: height)
         let centers = centersOnNextSize || window.frame == centeredFrame
         if centers, let origin = originOnSidebarScreen(for: frame.size) {
             frame.origin = origin
+        } else if let screen, frame.intersects(screen) {
+            // Growing down from its top edge must not push the buttons off the screen.
+            frame.origin.y = max(frame.minY, screen.minY)
         }
         centersOnNextSize = false
         if window.frame != frame { window.setFrame(frame, display: true) }
@@ -257,6 +274,8 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         })
         // Every pane fills the window; constraints from its own size would fight the window's.
         controller.sizingOptions = []
+        // At no size, its scroll view lays the grid out without its margins, and the pane reports too little height.
+        controller.view.frame.size = NSSize(width: SettingsMetrics.paneWidth, height: SettingsMetrics.paneWidth)
         return controller
     }
 }

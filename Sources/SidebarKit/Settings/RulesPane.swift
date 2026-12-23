@@ -117,25 +117,24 @@ struct RulesPane: View {
                     PopUpPicker(title: "Then", options: Self.actionOptions, selection: action, font: typography.bodyFont)
                         .fixedSize()
                 }
+                SettingsRow(label: "Display", alignment: .center) {
+                    PopUpPicker(title: "Display", options: SidebarSettings.Rule.Display.allCases.map {
+                        PopUpPicker.Option(label: $0.title, value: $0)
+                    }, selection: display, font: typography.bodyFont)
+                    .fixedSize()
+                    .disabled(selectedRule?.action == .hide)
+                }
+                SettingsRow(label: "Interval") {
+                    NumberField(title: "Interval", value: intervalMinutes, stepRange: SidebarSettings.Rule.intervalRange, unit: "minutes")
+                        .disabled(selectedRule?.display == .sidebar || selectedRule?.action == .hide)
+                }
+                SettingsHint(text: "Only the oldest matching card interrupts you. The first interruption waits one interval. Screen blocking stays until you dismiss or act on the card.", wraps: true, width: editorFieldWidth, columns: 1)
                 SettingsRow(label: "Matches") {
                     matchesText
                         // Room for every line whatever the selection, so choosing a rule does not resize the window.
                         .lineLimit(Self.matchLines, reservesSpace: true)
                         .frame(width: editorFieldWidth, alignment: .leading)
                 }
-                SettingsRow(label: "Display", alignment: .center) {
-                    PopUpPicker(title: "Display", options: SidebarSettings.Rule.Display.allCases.map {
-                        PopUpPicker.Option(label: $0.title, value: $0)
-                    }, selection: display, font: typography.bodyFont)
-                    .disabled(selectedRule?.action == .hide)
-                }
-                SettingsRow(label: "Interval", alignment: .center) {
-                    Stepper(value: intervalMinutes, in: 1...1440) {
-                        Text("\(intervalMinutes.wrappedValue) minutes")
-                    }
-                    .disabled(selectedRule?.display == .sidebar || selectedRule?.action == .hide)
-                }
-                SettingsHint(text: "Only the oldest matching card interrupts you. The first interruption waits one interval. Screen blocking stays until you dismiss or act on the card.", wraps: true, width: editorFieldWidth, columns: 1)
             }
             .opacity(selectedRule == nil ? 0 : 1)
             .disabled(selectedRule == nil)
@@ -247,7 +246,7 @@ struct RulesPane: View {
         let rules = NotificationRules([rule])
         let history = history()
         let matched = history.filter { rules.firstMatch(for: $0) != nil }
-        let count = "Matches \(matched.count) of the last \(history.count) notifications"
+        let count = "\(matched.count) of the last \(history.count) notifications"
         let examples = matched.prefix(Self.matchLines - 1).map { notification in
             let text = [notification.title, notification.subtitle, notification.displayedBody].first { !$0.isEmpty } ?? ""
             return "\(notification.source.isEmpty ? "Notification" : notification.source): \(text)"

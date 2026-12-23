@@ -11,8 +11,15 @@ enum NotificationMarkdown {
         failurePolicy: .returnPartiallyParsedIfPossible
     )
 
+    /// Bodies already parsed, which rules read as well as cards.
+    static let parsed = TextCache<AttributedString?>()
+
     /// `markdown` with its inline styles and web links; nil when Foundation cannot parse it.
     static func parse(_ markdown: String) -> AttributedString? {
+        parsed.value(for: markdown, make: parseOnce)
+    }
+
+    private static func parseOnce(_ markdown: String) -> AttributedString? {
         guard var text = try? AttributedString(markdown: markdown, options: options) else { return nil }
         let unsafe = text.runs[\.link].compactMap { link, range in
             link.map { NotificationLinks.isWebLink($0) } == false ? range : nil

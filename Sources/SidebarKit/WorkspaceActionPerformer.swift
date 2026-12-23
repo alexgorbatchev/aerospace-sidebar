@@ -9,6 +9,7 @@ public struct WorkspaceActionPerformer: NotificationActionPerforming {
     private let applicationURL: @MainActor (String) -> URL?
     private let runningApplications: @MainActor () -> [(name: String?, bundleIdentifier: String?, url: URL?)]
     private let openApplication: @MainActor (URL) async throws -> Void
+    private let openURL: @MainActor (URL) -> Bool
 
     public init() {
         self.init(applicationURL: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) })
@@ -18,6 +19,7 @@ public struct WorkspaceActionPerformer: NotificationActionPerforming {
     ///   - applicationURL: Where the app with a bundle identifier is installed.
     ///   - runningApplications: The running apps' names, bundle identifiers and locations.
     ///   - openApplication: Brings the app at a location forward, launching it when it is not running.
+    ///   - openURL: Opens a URL in its app; false when no app takes it.
     init(
         applicationURL: @escaping @MainActor (String) -> URL?,
         runningApplications: @escaping @MainActor () -> [(name: String?, bundleIdentifier: String?, url: URL?)] = {
@@ -25,33 +27,37 @@ public struct WorkspaceActionPerformer: NotificationActionPerforming {
         },
         openApplication: @escaping @MainActor (URL) async throws -> Void = {
             _ = try await NSWorkspace.shared.openApplication(at: $0, configuration: NSWorkspace.OpenConfiguration())
-        }
+        },
+        openURL: @escaping @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) {
         self.applicationURL = applicationURL
         self.runningApplications = runningApplications
         self.openApplication = openApplication
+        self.openURL = openURL
     }
 
-    public func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) {
+    public func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) -> String? {
         switch action {
         case .open(let url):
-            NSWorkspace.shared.open(url)
+            guard !openURL(url) else { return nil }
+            Self.logger.error("Cannot open \(url.absoluteString, privacy: .public)")
+            return "Cannot open \(url.absoluteString)."
         case .run(let command, let workingDirectory):
-            do {
-                try Self.run(command, in: workingDirectory)
-            } catch {
-                Self.logger.error("Cannot run click command: \(String(describing: error), privacy: .public)")
-            }
+            return run(command, in: workingDirectory, environment: [:])
         case .activateApp(let name):
             activateApp(named: name, bundleIdentifier: bundleIdentifier)
+            return nil
         }
     }
 
-    public func run(_ command: String, in workingDirectory: String, environment: [String: String]) {
+    public func run(_ command: String, in workingDirectory: String, environment: [String: String]) -> String? {
         do {
             try Self.run(command, in: workingDirectory, environment: environment)
+            return nil
         } catch {
-            Self.logger.error("Cannot run choice command: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Cannot run command: \(String(describing: error), privacy: .public)")
+            let directory = (workingDirectory as NSString).abbreviatingWithTildeInPath
+            return "Cannot run the command in \(directory): \(error.localizedDescription)"
         }
     }
 

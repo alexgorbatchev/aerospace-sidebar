@@ -65,6 +65,15 @@ struct HelpTests {
         #expect(!result.output.contains("─"))
     }
 
+    /// A shell runs the script, so nothing may precede it.
+    @Test(arguments: [["--generate-completion-script", "zsh"], ["--generate-completion-script=zsh"]])
+    func completionScriptsStartWithNoAlert(arguments: [String]) async {
+        let result = await invoke(arguments, agent: true)
+
+        #expect(result.status == 0)
+        #expect(result.output.hasPrefix("#compdef aerospace-sidebar"))
+    }
+
     @Test func jsonHelpDumpStaysValidJSON() async throws {
         let result = await invoke(["--experimental-dump-help"], agent: true)
 

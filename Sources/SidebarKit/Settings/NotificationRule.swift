@@ -77,7 +77,7 @@ extension SidebarSettings {
                 switch self {
                 case .matchesEverything: "needs at least one pattern"
                 case .invalidPattern(let field, let reason): "has an invalid \(field.rawValue) pattern: \(reason)"
-                case .invalidInterval: "needs an interval from 1 to 1440 minutes"
+                case .invalidInterval: "needs an interval from \(intervalRange.lowerBound) to \(intervalRange.upperBound) minutes"
                 }
             }
         }
@@ -88,7 +88,10 @@ extension SidebarSettings {
         public var body = ""
         public var action = Action.severity(.high)
         public var display = Display.sidebar
+        /// Minutes before the first interruption and between jiggles.
         public var intervalMinutes = 5
+
+        public static let intervalRange = 1...1440
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case source, title, subtitle, body, action
@@ -119,7 +122,7 @@ extension SidebarSettings {
             self.action = action
             display = try container.decodeIfPresent(Display.self, forKey: .display) ?? .sidebar
             intervalMinutes = try container.decodeIfPresent(Int.self, forKey: .intervalMinutes) ?? 5
-            guard (1...1440).contains(intervalMinutes) else {
+            guard Self.intervalRange.contains(intervalMinutes) else {
                 throw DecodingError.dataCorruptedError(forKey: .intervalMinutes, in: container, debugDescription: Problem.invalidInterval.description)
             }
             do {
@@ -165,7 +168,7 @@ extension SidebarSettings {
 
         /// The rule's patterns as case-insensitive regular expressions, by field.
         static func compile(_ rule: Rule) throws(Problem) -> [(Field, Regex<AnyRegexOutput>)] {
-            guard (1...1440).contains(rule.intervalMinutes) else { throw .invalidInterval }
+            guard intervalRange.contains(rule.intervalMinutes) else { throw .invalidInterval }
             var patterns: [(Field, Regex<AnyRegexOutput>)] = []
             for field in Field.allCases where !rule[field].isEmpty {
                 do {
@@ -193,10 +196,13 @@ extension SidebarSettings {
 /// `SidebarSettings.rules` ready to match: the first rule whose patterns all match a notification applies.
 struct NotificationRules {
     private let rules: [(rule: SidebarSettings.Rule, patterns: [(SidebarSettings.Rule.Field, Regex<AnyRegexOutput>)])]
+    /// Whether any rule interrupts with the cards it matches (`NotificationAnnoyance`).
+    let interrupts: Bool
 
     /// Rules that cannot be used are left out; loading and saving settings refuse them.
     init(_ rules: [SidebarSettings.Rule]) {
         self.rules = rules.compactMap { rule in (try? SidebarSettings.Rule.compile(rule)).map { (rule, $0) } }
+        interrupts = self.rules.contains { $0.rule.action != .hide && $0.rule.display != .sidebar }
     }
 
     /// The first rule that matches `notification`.

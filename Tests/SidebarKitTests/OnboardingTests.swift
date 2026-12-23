@@ -132,7 +132,7 @@ struct OnboardingModelTests {
         #expect(permissions.resets == [pane, pane])
         #expect(permissions.authorized == [pane])
         #expect(!sut.accessibilityGranted && sut.fullDiskAccess == .notGranted)
-        #expect(sut.message == "Removed AerospaceSidebar from \(name).")
+        #expect(sut.message == nil)
         #expect(changes == 2)
         #expect(!sut.isChangingPermission)
     }
@@ -155,6 +155,26 @@ struct OnboardingModelTests {
         #expect(changes == 2)
         #expect(!sut.accessibilityGranted)
         #expect(sut.message == "Removed AerospaceSidebar from Accessibility.")
+    }
+
+    /// What the last action left holds only until a state changes, as when the permission it removed is granted
+    /// again; checks that find nothing new keep it.
+    @Test func dropsTheMessageOnceAStateChanges() async {
+        let sut = model()
+        permissions.states[.accessibility] = .granted
+        sut.refresh()
+        await sut.removeAccessibility()
+        #expect(sut.message == "Removed AerospaceSidebar from Accessibility.")
+        sut.refresh()
+        #expect(sut.message == "Removed AerospaceSidebar from Accessibility.")
+
+        permissions.states[.accessibility] = .granted
+        sut.refresh()
+        #expect(sut.message == nil)
+
+        sut.addLoginItem()
+        sut.clearMessage()
+        #expect(sut.message == nil)
     }
 
     @Test func managesLoginItem() {

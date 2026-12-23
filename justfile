@@ -113,12 +113,14 @@ update-app-font tag:
     echo {{ quote(tag) }} > {{ app_font }}/VERSION
 
 # Run the CLI
+[positional-arguments]
 cli *args:
-    {{ cli }} {{ args }}
+    @{{ cli }} "$@"
 
 # Run the CLI in agent mode
+[positional-arguments]
 cli-ai *args:
-    AGENT=1 {{ cli }} {{ args }}
+    @AGENT=1 {{ cli }} "$@"
 
 # Take the sidebar off the Accessibility list, so it asks for the permission again
 reset-accessibility:
@@ -239,11 +241,20 @@ coverage:
     #!/usr/bin/env bash
     set -euo pipefail
     LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 {{ with_scratch_tmpdir }} swift test --no-parallel --enable-code-coverage
-    bin="$({{ with_scratch_tmpdir }} swift build --show-bin-path)/aerospace-sidebarPackageTests.xctest/Contents/MacOS/aerospace-sidebarPackageTests"
+    # Up to Swift 6.3 the package's tests share one bundle, <package>PackageTests.xctest; Swift 6.4 builds one per
+    # test target. llvm-cov merges what several binaries cover: the first is positional, the others are -object.
+    products="$({{ with_scratch_tmpdir }} swift build --show-bin-path)"
+    binaries=()
+    for bundle in "$products"/{aerospace-sidebarPackageTests,SidebarProtocolTests,SidebarCLITests,SidebarKitTests}.xctest; do
+        name="$(basename "$bundle" .xctest)"
+        [[ -f "$bundle/Contents/MacOS/$name" ]] || continue
+        binaries+=(${binaries[0]:+-object} "$bundle/Contents/MacOS/$name")
+    done
+    ((${#binaries[@]})) || { echo "error: no test bundles in $products" >&2; exit 1; }
     profdata="$(dirname "$({{ with_scratch_tmpdir }} swift test --show-codecov-path)")/default.profdata"
     ignore='(\.build|Tests)/'
-    xcrun llvm-cov report "$bin" -instr-profile "$profdata" -ignore-filename-regex "$ignore"
-    summary="$(xcrun llvm-cov export "$bin" -instr-profile "$profdata" -ignore-filename-regex "$ignore" -summary-only)"
+    xcrun llvm-cov report "${binaries[@]}" -instr-profile "$profdata" -ignore-filename-regex "$ignore"
+    summary="$(xcrun llvm-cov export "${binaries[@]}" -instr-profile "$profdata" -ignore-filename-regex "$ignore" -summary-only)"
     status=0
     while IFS= read -r source; do
         # llvm-cov reports resolved paths, so compare against the physical directory (/tmp is a symlink).
