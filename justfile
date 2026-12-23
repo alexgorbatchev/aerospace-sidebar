@@ -30,6 +30,7 @@ bundle version="":
     rm -rf {{ app }}
     mkdir -p {{ app }}/Contents/MacOS {{ app }}/Contents/Helpers {{ app }}/Contents/Resources bin
     cp "$({{ with_scratch_tmpdir }} swift build -c release --show-bin-path)/AerospaceSidebar" {{ app }}/Contents/MacOS/
+    {{ quote(just_executable()) }} --justfile {{ quote(justfile()) }} _stamp-sdk {{ app }}/Contents/MacOS/AerospaceSidebar
     cp Resources/Info.plist {{ app }}/Contents/Info.plist
     cp -R {{ app_font }} {{ app }}/Contents/Resources/
     # PermissionFlow looks for its resource bundle in Contents/Resources; codesign rejects one at the .app root.
@@ -40,6 +41,20 @@ bundle version="":
     codesign --force --sign "{{ signing_identity }}" {{ app }}/Contents/Helpers/aerospace-sidebar
     codesign --force --sign "{{ signing_identity }}" {{ app }}
     cp "$({{ with_scratch_tmpdir }} swift build -c release --show-bin-path)/aerospace-sidebar" {{ cli }}
+
+# Record in executable the SDK it was built with. Swift 6.4's build system records the deployment target instead, and
+# macOS draws an app that claims the macOS 15 SDK in AppKit's compatibility mode, where the cards' choice buttons come
+# out blank with their titles beside them (measured on macOS 26.6 with Xcode 27.3). Run before codesign, which seals it.
+_stamp-sdk executable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    executable={{ quote(executable) }}
+    build_version() { xcrun vtool -show-build "$executable" | awk -v key="$1" '$1 == key { print $2 }'; }
+    sdk="$(xcrun --sdk macosx --show-sdk-version)"
+    [[ "$(build_version sdk)" != "$sdk" ]] || exit 0
+    # vtool warns that the linker's ad-hoc signature is no longer valid; bundle signs the executable again.
+    xcrun vtool -set-build-version macos "$(build_version minos)" "$sdk" -replace -output "$executable" "$executable"
+    [[ "$(build_version sdk)" == "$sdk" ]] || { echo "error: $executable does not record SDK $sdk" >&2; exit 1; }
 
 # Capture the demo cards in docs/screenshot/ into docs/screenshot/sidebar.png (or output), reopening the running sidebar after
 screenshot output="": bundle
