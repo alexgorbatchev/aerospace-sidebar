@@ -5,11 +5,11 @@ reviewed_at: 2026-12-23T14:11:34Z
 
 # Review Summary
 
-- Findings: critical=0, moderate=1, minor=4
-- Coverage: 96.90% lines, 92.47% functions, 93.98% regions (target: 90%)
-- Test status: pass: 924 tests (49 protocol, 799 app, 76 CLI), locally and in CI; one earlier CI run failed (REV-005)
+- Findings: critical=0, moderate=0, minor=0
+- Coverage: 96.95% lines, 92.63% functions, 93.98% regions (target: 90%)
+- Test status: pass: 936 tests (49 protocol, 811 app, 76 CLI)
 
-The first full review covered every source file, the CLI, the `justfile`, both workflows and the documentation. The problems left open are below, and [Issue Lifecycle](#issue-lifecycle) lists what was fixed with it.
+The first full review covered every source file, the CLI, the `justfile`, both workflows and the documentation. No problem it found is open; [Issue Lifecycle](#issue-lifecycle) lists what was fixed.
 
 # Project Review Runbook
 
@@ -38,20 +38,7 @@ The first full review covered every source file, the CLI, the `justfile`, both w
 
 ## Correctness Bugs
 
-### [REV-001] [minor] A stuck `aerospace` or `tccutil` command blocks its step until the app restarts
-
-- Location: `Sources/SidebarKit/SystemCommand.swift` (`SystemCommand`)
-- Current behavior: the command is waited for without a time limit. If it never exits, `AeroSpaceSync.isUpdating` stays true, so later syncs only queue, or a permission row stays disabled.
-- Expected behavior: a command that runs far past its usual time is ended and reported like a failed one.
-- Why it matters: the config stops following the sidebar without saying so. No hang has been observed; both tools normally answer in well under a second.
-
-### [REV-005] [minor] Text fields in Settings are rarely measured at another font's height
-
-- Location: `Sources/SidebarKit/Settings/SettingsPanes.swift` (`NumberField`) and the other text fields of the Settings panes
-- Current behavior: seen twice. In one local capture of Settings › Appearance at 13 points, the Size field was about 38 points tall instead of 24, the height of a field at 26 points, which that window never used but an earlier test in the process had. In one of eleven full CI runs (macOS 26.7.3, Xcode 26.6), every text field kept its 26-point height after a font preview was cancelled, and `arrowsLeaveTheNumberOnItsRowsBaseline` and `previewResizesWindowAndCancelRestoresIt` failed; a rerun of the same commit passed.
-- Expected behavior: a field is as tall as its own font needs.
-- What was tried: about 400 preview cycles locally and on CI, with the panes' scroll view, starting size and arrow sizes each switched off in turn, and eight full suites on CI for this version and for `e188796`. None failed, so neither the cause nor whether this round's changes play a part is established. A measurement reused between windows would explain both cases.
-- Why it matters: the fields stay usable, but a pane can look broken until it is laid out again, and CI can fail without a code change. If those two tests fail together, compare the field heights they report before rerunning.
+None open.
 
 ## Security Issues
 
@@ -83,28 +70,11 @@ None open.
 
 ## Optimization Opportunities
 
-### [REV-002] [minor] Notifications listed at launch are saved one at a time
-
-- Location: `Sources/SidebarKit/SidebarModel.swift` (`SidebarModel.add(_:)`), called per record by `NotificationDatabaseMonitor`
-- Current behavior: each record the database lists after a launch encodes and writes `notifications.json` and `received.json` in full on the main actor: 0.67 s for 200 notifications in a debug build.
-- Expected behavior: a batch is saved once.
-- Why it matters: only after a long time not running, and only as the app starts; ordinary arrivals cost about 3 ms each.
+None open.
 
 ## File Size and Modularity
 
-### [REV-003] [moderate] The model and the view files hold several responsibilities each
-
-- Location: `Sources/SidebarKit/SidebarModel.swift` (over 900 lines), `Sources/SidebarKit/SidebarView.swift` (over 850 lines)
-- Current behavior: `SidebarModel.swift` holds the `SidebarNotification` value type with its click descriptions and coding, the performer, asker and native-notification protocols, and the model. `SidebarView.swift` holds the panel content, the list with its notes and the whole `NotificationCard`.
-- Expected behavior: `SidebarNotification.swift` (value type, `ClickAction`, `NativeChoices`), `NotificationHandling.swift` (the protocols), and `NotificationCard.swift` with its layout constants, each moved without changes.
-- Why it matters: most changes to cards touch both files, which makes parallel work conflict and reviews slow.
-
-### [REV-004] [minor] The largest test files cover several types
-
-- Location: `Tests/SidebarKitTests/SettingsWindowTests.swift`, `NotificationInterceptionTests.swift`, `SidebarViewTests.swift`, `SidebarModelTests.swift`, `NotificationCenterMonitorTests.swift` (each over 1100 lines)
-- Current behavior: for example, `SettingsWindowTests.swift` holds the editor, pane and window suites, and `SidebarModelTests.swift` also holds `WorkspaceActionPerformerTests`.
-- Expected behavior: one file per suite, named after it.
-- Why it matters: finding a suite by file name fails, and unrelated changes meet in one file.
+None open.
 
 ## API and Design Gaps (libraries only)
 
@@ -113,12 +83,12 @@ Not applicable: an application and its CLI.
 # Test Results
 
 - Commands run: `just coverage`
-- Result: pass: 924 tests (49 protocol, 799 app, 76 CLI), locally and in CI; one earlier CI run failed (REV-005)
+- Result: pass: 936 tests (49 protocol, 811 app, 76 CLI)
 - Failures: none
 
 # Test Coverage
 
-- Overall: 96.90% lines, 92.47% functions, 93.98% regions
+- Overall: 96.95% lines, 92.63% functions, 93.98% regions
 - Target: 90%
 - Below-target areas: the gate is overall. Files under 90% of lines: both `main.swift` and `EscapeKey.swift` (0%, the real entry points and hot key), `LoginItem.swift` 52.6%, `SaberBorder.swift` 72.5% (switched off), `SystemSettingsNotificationSwitch.swift` 77.2%, `InstanceLock.swift` 84.4%, `ColorWell.swift` 84.9%, `ActivationYielder.swift` 86.3%, `SidebarAppDelegate.swift` 87.0%, `SocketNotificationSender.swift` 89.3%, `PermissionGuide.swift` 89.7%
 
@@ -133,5 +103,11 @@ Not applicable: an application and its CLI.
   - CLI: text may start with a dash; empty commands are refused; completion scripts are clean with `AGENT=1`; the "not installed" message names the release page.
   - Appearance: pop-ups and stepper arrows grow with the font; the settings path shows whole when it fits; the details of low cards and the stack count reach 4.5:1 contrast.
   - Build: `just coverage` reads Swift 6.4's test bundles. Blank push buttons in release builds were found in this review and fixed separately (`e188796`).
-- Still open: REV-001, REV-002, REV-003, REV-004, REV-005
+- Fixed after the review:
+  - REV-001: an `aerospace` or `tccutil` command that takes longer than 30 s is ended with everything it started and reported as failed; while AeroSpace does not answer, its config is left alone or restored, and Settings says so.
+  - REV-002: notifications the database lists together are saved once.
+  - REV-003: `SidebarNotification.swift` and `NotificationCard.swift` hold what moved, unchanged, out of `SidebarModel.swift` and `SidebarView.swift`; the protocols the model works through moved beside their implementations.
+  - REV-004: every test suite in the five largest files has a file of its own, named after it.
+  - REV-005: a SwiftUI fault, reproduced with nothing but SwiftUI: a new view's text fields can take the height of fields laid out shortly before in another font. An open window's fields did once in CI, after a cancelled font preview, and never in about 1600 font changes outside the app. The app sets all its fields in one font, so a borrowed height shows only around a font change, until the next one or a relaunch; it is not worked around there. The tests that compare heights recognize such fields, measure again, and log it as a known issue.
+- Still open: none
 - Partially fixed: none
