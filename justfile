@@ -272,6 +272,14 @@ coverage:
     done
     exit "$status"
 
+# Photograph the interface again for the glossary: every entry, or only these codes. Needs a Mac, or GLOSSARY_MAC=<SSH host of one>
+glossary *codes:
+    node glossary/refresh.mjs {{ codes }}
+
+# Check that the glossary's entries, captures, source paths and media agree, without rendering anything
+glossary-check:
+    node glossary/refresh.mjs --offline
+
 # Remove ignored, reinstallable outputs and expired scratch files
 clean:
     #!/bin/sh

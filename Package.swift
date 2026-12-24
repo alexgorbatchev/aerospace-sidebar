@@ -43,6 +43,13 @@ let package = Package(
             name: "AerospaceSidebarCLI",
             dependencies: ["SidebarCLI"]
         ),
+        // Photographs the interface for glossary/ (Tools/Glossary/scenes.sh); in no product, so no release holds it.
+        .executableTarget(
+            name: "GlossaryScenes",
+            dependencies: ["SidebarKit"],
+            path: "Tools/Glossary",
+            exclude: ["scenes.sh"]
+        ),
         .testTarget(
             name: "SidebarProtocolTests",
             dependencies: ["SidebarProtocol"]

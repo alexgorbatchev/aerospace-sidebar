@@ -1,0 +1,9 @@
+# The interface glossary (glossary/site) is all this repository serves; the app itself is started with `just run`.
+name = "aerospace-sidebar"
+
+[services.glossary]
+serve = "glossary/site"
+host = "aerospace-sidebar-glossary"
+
+[devtools]
+idleTimeout = "0s"

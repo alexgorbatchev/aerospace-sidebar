@@ -6,6 +6,18 @@ on:
   pull_request:
 
 jobs:
+  glossary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Has the ffprobe that the check reads the media with.
+    container: jrottenberg/ffmpeg:8.1-ubuntu2404
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Glossary entries, captures and media agree
+        run: node glossary/refresh.mjs --offline
   test:
     runs-on: macos-26
     timeout-minutes: 30
