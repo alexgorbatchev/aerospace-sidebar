@@ -157,6 +157,26 @@ struct AeroSpaceSyncTests {
         #expect(try String(contentsOf: configURL, encoding: .utf8) == "[gaps]\nouter.right = 5\n")
     }
 
+    /// Restoring the original wakes the watcher, which would write the edit AeroSpace left unanswered again and again.
+    @Test func unansweredEditWaitsForAChange() async throws {
+        let configURL = home.url.appendingPathComponent(".config/aerospace/aerospace.toml")
+        try home.write("[gaps]\nouter.right = 5\n", to: ".config/aerospace/aerospace.toml")
+        let cli = HangingAeroSpaceCLI(answers: 1)
+        let sidebar = self.sidebar
+        let sut = AeroSpaceSync(setup: AeroSpaceSetup.forTesting(home: home.url, environment: [:], cli: cli), sidebar: { sidebar })
+
+        sut.start(delay: .milliseconds(20))
+        defer { sut.stop() }
+        try await waitUntil { sut.message != nil }
+        let calls = await cli.calls
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(sut.message?.contains("did not answer") == true)
+        #expect(sut.failure == sut.message)
+        #expect(await cli.calls == calls)
+        #expect(try String(contentsOf: configURL, encoding: .utf8) == "[gaps]\nouter.right = 5\n")
+    }
+
     /// A rejection can pass, such as a check made while AeroSpace restarted. Once an edit is accepted, a
     /// config that returns to the rejected text, as after a regeneration that drops the block, is synced.
     @Test func acceptedEditForgetsTheRejection() async throws {

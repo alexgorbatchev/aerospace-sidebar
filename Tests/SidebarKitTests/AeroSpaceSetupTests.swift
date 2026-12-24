@@ -320,6 +320,42 @@ struct AeroSpaceSetupTests {
         #expect(try String(contentsOf: configURL, encoding: .utf8) == original)
     }
 
+    /// An AeroSpace that hangs could neither check the edit nor load it, so the config stays as it is.
+    @Test func writesNothingWhileAeroSpaceDoesNotAnswer() async throws {
+        let original = "[gaps]\nouter.right = 5\n"
+        try home.write(original, to: ".config/aerospace/aerospace.toml")
+        let cli = FakeAeroSpaceCLI(results: ["--dry-run": CommandResult(status: SystemCommand.timedOut, output: "")])
+
+        await #expect(throws: AeroSpaceSetup.SetupError.io("AeroSpace does not answer. Try again once it does.")) {
+            try await setup(cli).apply(sidebar: Self.sidebar)
+        }
+
+        #expect(try String(contentsOf: configURL, encoding: .utf8) == original)
+        #expect(!FileManager.default.fileExists(atPath: backupURL.path))
+        #expect(cli.calls == [AeroSpaceSetup.check])
+    }
+
+    /// AeroSpace answers the check of the original, then hangs at the check of the edit.
+    @Test func restoresTheOriginalWhenAeroSpaceStopsAnswering() async throws {
+        let original = "[gaps]\nouter.right = 5\n"
+        try home.write(original, to: ".config/aerospace/aerospace.toml")
+        let cli = HangingAeroSpaceCLI(answers: 1)
+
+        await #expect(throws: AeroSpaceSetup.SetupError.unanswered(original: original)) { try await setup(cli).apply(sidebar: Self.sidebar) }
+
+        #expect(try String(contentsOf: configURL, encoding: .utf8) == original)
+        #expect(await AeroSpaceSync.describe(.unanswered(original: original)).contains("did not answer"))
+    }
+
+    /// AeroSpace answers both checks, then hangs at the reload: the edit is good and stays, but is not loaded.
+    @Test func saysWhenAeroSpaceDoesNotAnswerTheReload() async throws {
+        try home.write("[gaps]\nouter.right = 5\n", to: ".config/aerospace/aerospace.toml")
+
+        #expect(try await setup(HangingAeroSpaceCLI(answers: 2)).apply(sidebar: Self.sidebar) == .updatedWithoutAnswer(backup: backupURL))
+
+        #expect(try isConfigured(configURL))
+    }
+
     /// A version saved while AeroSpace checks the edit is not overwritten by restoring the original.
     @Test func keepsAVersionSavedWhileAeroSpaceChecksTheEdit() async throws {
         try home.write("[gaps]\nouter.right = 5\n", to: ".config/aerospace/aerospace.toml")
@@ -529,5 +565,21 @@ final class CheckingAeroSpaceCLI: AeroSpaceCommandRunning, @unchecked Sendable {
         duringCheck(index)
         let found = problems.filter { text.contains($0.key) }.map(\.value).sorted()
         return CommandResult(status: found.isEmpty ? 0 : 1, output: found.map { $0 + "\n" }.joined(separator: "\n"))
+    }
+}
+
+/// An AeroSpace that answers its first `answers` commands and none after them.
+actor HangingAeroSpaceCLI: AeroSpaceCommandRunning {
+    private(set) var calls = 0
+    private var answers: Int
+
+    init(answers: Int) {
+        self.answers = answers
+    }
+
+    func run(_ arguments: [String]) async -> CommandResult {
+        calls += 1
+        answers -= 1
+        return answers >= 0 ? CommandResult(status: 0, output: "") : CommandResult(status: SystemCommand.timedOut, output: "")
     }
 }

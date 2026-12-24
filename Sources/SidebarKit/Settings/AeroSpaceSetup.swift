@@ -42,6 +42,8 @@ public struct AeroSpaceSetup: Sendable {
         case updatedWithExistingProblems(backup: URL, problems: String)
         /// Written, but the `aerospace` CLI was unavailable to validate and reload it.
         case updatedWithoutReload(backup: URL)
+        /// Written and checked, but AeroSpace did not answer the request to reload it.
+        case updatedWithoutAnswer(backup: URL)
         /// Written while AeroSpace was not running; it reads the config when it starts.
         case updatedWhileStopped(backup: URL)
     }
@@ -54,6 +56,8 @@ public struct AeroSpaceSetup: Sendable {
         /// AeroSpace reports problems the edit added, but the config was saved again while AeroSpace checked
         /// it; that version was kept.
         case rejectedAndReplaced(String)
+        /// AeroSpace did not answer the check of the edit; `original`, the config before it, was restored.
+        case unanswered(original: String)
         case io(String)
     }
 
@@ -119,7 +123,8 @@ public struct AeroSpaceSetup: Sendable {
     /// AeroSpace. While AeroSpace is not running the edit is kept without either step. The previous config is
     /// kept next to it as `aerospace.toml.bak`, replacing an older backup, with the config's permissions, which the
     /// edit and a restore keep. Symlinked configs are edited at their target (`URL.symlinkTarget`).
-    /// Generated configs are edited too: the sidebar puts its block back after each regeneration.
+    /// Generated configs are edited too: the sidebar puts its block back after each regeneration. Nothing is written
+    /// while a running AeroSpace does not answer (`SystemCommand.timedOut`).
     /// - Parameter rewritingBlock: Writes the managed block and reloads even when the config already matches.
     public func apply(sidebar: SidebarSettings.Sidebar, rewritingBlock: Bool = false) async throws(SetupError) -> Outcome {
         let url: URL
@@ -136,6 +141,8 @@ public struct AeroSpaceSetup: Sendable {
         // AeroSpace reports some problems and still loads the config, such as a key the running version does
         // not know; problems the config already has do not count against the edit.
         let before = isAeroSpaceRunning() ? await cli.run(Self.check) : nil
+        // One that does not answer now could not check the edit either, nor load it.
+        guard before?.status != SystemCommand.timedOut else { throw .io("AeroSpace does not answer. Try again once it does.") }
         // Read again, so that a version saved during the check is the one edited.
         let (original, edited) = try edit(url, sidebar: sidebar, rewritingBlock: rewritingBlock)
 
@@ -159,9 +166,11 @@ public struct AeroSpaceSetup: Sendable {
             // Restoring would overwrite a version saved while AeroSpace checked the edit.
             guard (try? String(contentsOf: url, encoding: .utf8)) == edited else { throw .rejectedAndReplaced(added) }
             try? original.write(to: url, atomically: true, encoding: .utf8)
+            if validation.status == SystemCommand.timedOut { throw .unanswered(original: original) }
             throw .rejected(added, original: original)
         }
-        _ = await cli.run(["reload-config", "--no-gui"])
+        let reload = await cli.run(["reload-config", "--no-gui"])
+        guard reload.status != SystemCommand.timedOut else { return .updatedWithoutAnswer(backup: backup) }
         if validation.status == 0 {
             return .updated(backup: backup)
         }

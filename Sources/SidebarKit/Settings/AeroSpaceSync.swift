@@ -124,13 +124,17 @@ public final class AeroSpaceSync {
                 message = "Updated the config (previous one in \(backup.lastPathComponent)) and asked AeroSpace to reload it. AeroSpace reports problems the config already had: \(problems)"
             case .updatedWithoutReload(let backup):
                 message = "Updated the config (previous one in \(backup.lastPathComponent)), but the aerospace command was not found. Reload AeroSpace yourself."
+            case .updatedWithoutAnswer(let backup):
+                message = "Updated the config (previous one in \(backup.lastPathComponent)), but AeroSpace did not answer the request to reload it. Reload AeroSpace yourself."
             case .updatedWhileStopped(let backup):
                 message = "Updated the config (previous one in \(backup.lastPathComponent)). AeroSpace is not running and reads it when it starts."
             }
             failure = nil
         } catch {
-            if case .rejected(_, let original) = error {
-                rejection = (original, sidebar)
+            switch error {
+            // Restoring the original wakes the watcher, so an edit AeroSpace left unanswered waits like a rejected one.
+            case .rejected(_, let original), .unanswered(let original): rejection = (original, sidebar)
+            default: break
             }
             let problem = Self.describe(error)
             message = problem
@@ -171,6 +175,8 @@ public final class AeroSpaceSync {
             "AeroSpace rejected the change, so the original config was restored: \(problems)"
         case .rejectedAndReplaced(let problems):
             "AeroSpace rejected the change, but the config was saved again meanwhile, so that version was kept: \(problems)"
+        case .unanswered:
+            "AeroSpace did not answer while checking the change, so the original config was restored. Try Update Config once it does."
         case .io(let reason):
             "Cannot update the config: \(reason)"
         }
