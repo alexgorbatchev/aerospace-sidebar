@@ -46,7 +46,7 @@ export const screens = [
         "x": 567,
         "y": 41,
         "width": 140,
-        "height": 6
+        "height": 10
       },
       {
         "code": "C05",
@@ -65,9 +65,9 @@ export const screens = [
       {
         "code": "C08",
         "x": 567,
-        "y": 137,
+        "y": 135,
         "width": 112,
-        "height": 17
+        "height": 20
       }
     ]
   },
@@ -79,10 +79,10 @@ export const screens = [
     "parts": [
       {
         "code": "C03",
-        "x": 533,
-        "y": 372,
-        "width": 20,
-        "height": 21
+        "x": 531,
+        "y": 370,
+        "width": 23,
+        "height": 25
       },
       {
         "code": "C04",
@@ -100,38 +100,38 @@ export const screens = [
       },
       {
         "code": "C09",
-        "x": 644,
-        "y": 442,
-        "width": 53,
-        "height": 17
+        "x": 641,
+        "y": 440,
+        "width": 58,
+        "height": 21
       },
       {
         "code": "C12",
         "x": 526,
-        "y": 534,
+        "y": 531,
         "width": 227,
-        "height": 17
+        "height": 23
       },
       {
         "code": "C13",
         "x": 567,
-        "y": 191,
+        "y": 187,
         "width": 204,
-        "height": 51
+        "height": 55
       },
       {
         "code": "C14",
         "x": 526,
-        "y": 568,
+        "y": 565,
         "width": 125,
-        "height": 4
+        "height": 8
       },
       {
         "code": "C15",
         "x": 535,
-        "y": 313,
+        "y": 311,
         "width": 15,
-        "height": 12
+        "height": 14
       }
     ]
   },
@@ -150,10 +150,10 @@ export const screens = [
       },
       {
         "code": "S08",
-        "x": 524,
-        "y": 352,
-        "width": 252,
-        "height": 66
+        "x": 519,
+        "y": 345,
+        "width": 262,
+        "height": 79
       },
       {
         "code": "C10",
@@ -249,7 +249,7 @@ export const screens = [
         "x": 484,
         "y": 201,
         "width": 467,
-        "height": 62
+        "height": 66
       }
     ]
   },
@@ -286,7 +286,7 @@ export const screens = [
         "x": 484,
         "y": 146,
         "width": 379,
-        "height": 36
+        "height": 41
       }
     ]
   },
@@ -337,7 +337,7 @@ export const screens = [
         "x": 497,
         "y": 602,
         "width": 232,
-        "height": 25
+        "height": 28
       }
     ]
   },
