@@ -1,6 +1,13 @@
 import Foundation
 import os
 
+/// Persists the notification list between launches.
+@MainActor
+public protocol NotificationStore {
+    func load() -> [SidebarNotification]
+    func save(_ notifications: [SidebarNotification])
+}
+
 /// Stores notifications as JSON in Application Support.
 @MainActor
 public struct FileNotificationStore: NotificationStore {

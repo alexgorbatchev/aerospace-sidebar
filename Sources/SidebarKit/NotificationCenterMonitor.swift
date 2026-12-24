@@ -1,6 +1,32 @@
 import AppKit
 import ApplicationServices
 
+/// Whether native macOS notification banners are being replaced.
+public enum InterceptionStatus: Equatable, Sendable {
+    case starting
+    /// Turned off in settings.
+    case disabled
+    case active
+    /// Stopped until it starts again, as while Settings removes the Accessibility permission; nothing could
+    /// perform a card's choices meanwhile.
+    case stopped
+    /// The app lacks the Accessibility permission needed to read and hide banners.
+    case needsAccessibility
+    /// The NotificationCenter process is not running or refused the observer.
+    case notificationCenterUnavailable
+}
+
+/// Acts on the macOS notifications that cards stand for; `NotificationCenterMonitor` is the real implementation.
+@MainActor
+public protocol NativeNotificationControlling: AnyObject {
+    /// Performs `action` on the first of the notifications, newest first, that NotificationCenter still has, on
+    /// screen or in its history, as the same action on it in macOS would; `source` names the app that posted
+    /// them. `completion` receives whether it was performed; it may run before this returns.
+    func perform(_ action: NativeAction, on identifiers: [String], from source: String, completion: @escaping @MainActor (Bool) -> Void)
+    /// The list dropped cards for hidden notifications; those that are still hidden are closed.
+    func notificationsReleased()
+}
+
 /// The system services `NotificationCenterMonitor` needs; `SystemAccessibility` is the real one.
 @MainActor
 public protocol AccessibilityPlatform {

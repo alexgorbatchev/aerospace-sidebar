@@ -5,6 +5,7 @@
 
 const kit = "Sources/SidebarKit";
 const view = `${kit}/SidebarView.swift`;
+const card = `${kit}/NotificationCard.swift`;
 const settings = `${kit}/Settings`;
 const grid = `${settings}/SettingsGrid.swift`;
 
@@ -37,20 +38,20 @@ export default {
     S08: { source: `${kit}/SidebarTooltip.swift`, scene: "mac/tooltip" },
     S09: { source: `${kit}/AnnoyancePanel.swift`, scene: "mac/blackout" },
 
-    C01: { source: view, scene: "mac/card" },
-    C02: { source: view, scene: "mac/critical", ...part(132, 68, 148, 17) },
+    C01: { source: card, scene: "mac/card" },
+    C02: { source: card, scene: "mac/critical", ...part(132, 68, 148, 17) },
     C03: { source: [`${kit}/LeadingIconLayout.swift`, `${kit}/AppIconFont.swift`, `${kit}/IconShadow.swift`], scene: "mac/icons", ...part(94, 67, 37, 118) },
-    C04: { source: view, scene: "mac/low" },
-    C05: { source: view, scene: "mac/high" },
-    C06: { source: view, scene: "mac/critical" },
-    C07: { source: view, scene: "mac/stack" },
+    C04: { source: card, scene: "mac/low" },
+    C05: { source: card, scene: "mac/high" },
+    C06: { source: card, scene: "mac/critical" },
+    C07: { source: card, scene: "mac/stack" },
     C08: { source: [`${kit}/CardChoices.swift`, `${kit}/ChoiceButton.swift`], scene: "mac/choices", ...part(132, 156, 208, 29) },
     C09: { source: `${kit}/ChoiceButton.swift`, scene: "mac/destructive", ...part(207, 156, 67, 29) },
     C10: { source: `${kit}/CardChoices.swift`, scene: "mac/reply", ...part(132, 174, 255, 31) },
     C11: { source: `${kit}/ExpandingIconButton.swift`, scene: "mac/dismiss", ...part(379, 80, 28, 27) },
     C12: { source: `${kit}/NotificationLinks.swift`, scene: "mac/link", ...part(132, 138, 210, 31) },
     C13: { source: `${kit}/NotificationMarkdown.swift`, scene: "mac/markdown" },
-    C14: { source: view, scene: "mac/card-note", ...part(91, 155, 135, 17) },
+    C14: { source: card, scene: "mac/card-note", ...part(91, 155, 135, 17) },
     C15: { source: `${kit}/SwitchedOffBadge.swift`, scene: "mac/switched-off", ...part(100, 125, 25, 24) },
 
     M01: { source: view, scene: "mac/reveal", tolerance, seconds: 2 },
@@ -58,7 +59,7 @@ export default {
     M03: { source: view, scene: "mac/removal", tolerance, seconds: 2, poster: 0.35 },
     M04: { source: view, scene: "mac/restack", tolerance, seconds: 2, poster: 0.35 },
     M05: { source: `${kit}/PressableButtonStyle.swift`, scene: "mac/press", tolerance, seconds: 2, poster: 0.45 },
-    M06: { source: view, scene: "mac/hover", tolerance, seconds: 2.5, poster: 0.5 },
+    M06: { source: card, scene: "mac/hover", tolerance, seconds: 2.5, poster: 0.5 },
     M07: { source: `${kit}/ExpandingIconButton.swift`, scene: "mac/expand", tolerance, seconds: 3, poster: 0.4 },
     M08: { source: view, scene: "mac/jiggle", tolerance, seconds: 2 },
 

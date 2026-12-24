@@ -2,6 +2,14 @@ import Foundation
 import os
 import SidebarProtocol
 
+/// The client waiting for the answer to an asked notification; `AskConnection` is the real implementation.
+public protocol NotificationAsking: AnyObject, Sendable {
+    /// Sends the answer; only the first one counts.
+    func answer(_ answer: AskAnswer)
+    /// Calls `handler` on the main actor once the client stops waiting before an answer.
+    func onHangUp(_ handler: @escaping @MainActor @Sendable () -> Void)
+}
+
 /// Serves `ControlRequest`s on the Unix control socket.
 ///
 /// Only processes of the same user can connect: the socket file is mode 0600 inside the per-user

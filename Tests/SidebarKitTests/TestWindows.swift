@@ -86,6 +86,20 @@ final class TestSidebarPanel: SidebarPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
+/// The text fields in `view` that SwiftUI laid out at a height other than their own, which AppKit reports.
+///
+/// SwiftUI can give a field the height of one laid out shortly before in another font (measured on macOS 26.6 with
+/// nothing but SwiftUI: in about one of 1500 new views, for one field or for all in it, while AppKit's own fields never
+/// were wrong). Laying the view out again keeps that height; a new view, or another font, measures the field anew. The
+/// app sets all its fields in one font, so there a borrowed height is the same height; tests lay out many fonts in one
+/// process, so those that compare heights look for such fields and measure again.
+@MainActor
+func misjudgedFields(in view: NSView) -> [NSTextField] {
+    let fields = view.subviews.flatMap(misjudgedFields(in:))
+    guard let field = view as? NSTextField, field.isEditable, abs(field.frame.height - field.intrinsicContentSize.height) > 1 else { return fields }
+    return fields + [field]
+}
+
 extension SettingsWindowController {
     /// A Settings window in a `TestPanel`, revealing and quitting nothing. It grows no larger than its screen, so it
     /// takes a pretend one: CI's display is shorter than some panes.

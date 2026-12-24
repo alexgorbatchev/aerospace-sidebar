@@ -1,6 +1,17 @@
 import ApplicationServices
 import CoreGraphics
 
+/// What the sidebar can do to a macOS notification a card stands for, on screen, hidden or in the history.
+public enum NativeAction: Equatable, Sendable {
+    /// What clicking the notification does, such as opening its app.
+    case open
+    /// One of the alert's `NativeChoices.choices`, by title.
+    case choice(String)
+    /// Answers a choice that asks for text (`NativeChoice.textInput`) with `text`, sent with the field's send
+    /// action `send` (`NativeChoice.TextInput.sendTitle`; empty when the app named none).
+    case reply(choice: String, text: String, send: String)
+}
+
 /// Accessibility access to one UI element. `AXElement` wraps `AXUIElement`; tests use fakes.
 @MainActor
 public protocol AccessibilityElement {

@@ -354,7 +354,7 @@ public final class SidebarAppDelegate: NSObject, NSApplicationDelegate {
             database: database, identities: identities, defaults: defaults,
             onStatus: { model.database = $0 },
             onChoices: onChoices,
-            onNotification: { model.add($0) }
+            onNotifications: { model.add(contentsOf: $0) }
         )
     }
 

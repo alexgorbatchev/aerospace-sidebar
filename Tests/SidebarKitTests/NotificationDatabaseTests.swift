@@ -159,6 +159,8 @@ struct NotificationDatabaseMonitorTests {
     final class Harness {
         var now = Date(timeIntervalSinceReferenceDate: 900_000_000)
         var received: [SidebarNotification] = []
+        /// How many of them each call reported.
+        var batches: [Int] = []
         var statuses: [NotificationDatabaseStatus] = []
         /// The choices reported for notifications listed before.
         var choices: [SidebarNotification.NativeChoices] = []
@@ -175,7 +177,10 @@ struct NotificationDatabaseMonitorTests {
             readRetryDelay: readRetryDelay,
             onStatus: { harness.statuses.append($0) },
             onChoices: { harness.choices.append(.init(identifier: $0, choices: $1)) }
-        ) { harness.received.append($0) }
+        ) {
+            harness.received += $0
+            harness.batches.append($0.count)
+        }
     }
 
     /// The first launch starts after the newest delivered record; later records wait out the grace period,
@@ -202,6 +207,8 @@ struct NotificationDatabaseMonitorTests {
         monitor.deliverPending()
 
         #expect(harness.received.map(\.title) == ["During Focus", "From macOS"])
+        // Reported together, so that they are saved once.
+        #expect(harness.batches == [2])
         #expect(harness.received.map(\.source) == ["Script Editor", SystemNotificationInterceptor.systemSource])
         #expect(harness.received.map(\.action) == [.activateApp(name: "Script Editor"), nil])
         #expect(harness.received.map(\.bundleIdentifier) == ["com.apple.ScriptEditor2", nil])
@@ -561,7 +568,7 @@ struct NotificationDatabaseMonitorTests {
         let monitor = NotificationDatabaseMonitor(
             database: fixture.database, identities: identities, defaults: fixture.defaults, grace: 0,
             installedApp: { InstalledApps.App(name: "App", bundleIdentifier: $0) }, readRetryDelay: 3600
-        ) { harness.received.append($0) }
+        ) { harness.received += $0 }
         monitor.start()
         defer { monitor.stop() }
         let path = fixture.database.url.path
@@ -652,7 +659,7 @@ struct NotificationDatabaseMonitorTests {
         let monitor = NotificationDatabaseMonitor(
             database: fixture.database, identities: identities, defaults: fixture.defaults, grace: 0.05,
             installedApp: { InstalledApps.App(name: "App", bundleIdentifier: $0) }
-        ) { harness.received.append($0) }
+        ) { harness.received += $0 }
         monitor.start()
         defer { monitor.stop() }
 

@@ -58,7 +58,7 @@ public final class NotificationDatabaseMonitor {
     private let readRetryDelay: TimeInterval
     private let onStatus: @MainActor (NotificationDatabaseStatus) -> Void
     private let onChoices: @MainActor (_ identifier: String, _ choices: [NativeChoice]) -> Void
-    private let onNotification: @MainActor (SidebarNotification) -> Void
+    private let onNotifications: @MainActor ([SidebarNotification]) -> Void
     private var watcher: FileWatcher?
     private var retryTimer: Timer?
     private var readRetryTimer: Timer?
@@ -80,6 +80,7 @@ public final class NotificationDatabaseMonitor {
     ///     more. The write that woke it is spent, so its record would otherwise wait for an unrelated later write.
     ///   - onStatus: Called with each change of `status`.
     ///   - onChoices: Receives the choices a record names for a notification listed before, by its identifier.
+    ///   - onNotifications: Receives the records to list whose grace period ended together, in order of delivery.
     public init(
         database: NotificationDatabase,
         identities: NotificationIdentities,
@@ -90,7 +91,7 @@ public final class NotificationDatabaseMonitor {
         readRetryDelay: TimeInterval = 1,
         onStatus: @escaping @MainActor (NotificationDatabaseStatus) -> Void = { _ in },
         onChoices: @escaping @MainActor (_ identifier: String, _ choices: [NativeChoice]) -> Void = { _, _ in },
-        onNotification: @escaping @MainActor (SidebarNotification) -> Void
+        onNotifications: @escaping @MainActor ([SidebarNotification]) -> Void
     ) {
         self.database = database
         self.identities = identities
@@ -101,7 +102,7 @@ public final class NotificationDatabaseMonitor {
         self.readRetryDelay = readRetryDelay
         self.onStatus = onStatus
         self.onChoices = onChoices
-        self.onNotification = onNotification
+        self.onNotifications = onNotifications
     }
 
     isolated deinit {
@@ -243,10 +244,12 @@ public final class NotificationDatabaseMonitor {
         let cutoff = time.addingTimeInterval(-grace)
         let ready = pending.filter { $0.readAt <= cutoff }.map(\.notification)
         pending.removeAll { $0.readAt <= cutoff }
+        var listed: [SidebarNotification] = []
+        var reported: [DeliveredNotification] = []
         for notification in ready {
             // A banner reported it meanwhile.
             guard identities.insert(notification.identifier) else {
-                reportChoices(of: notification)
+                reported.append(notification)
                 continue
             }
             let choices = self.choices(of: notification)
@@ -255,7 +258,7 @@ public final class NotificationDatabaseMonitor {
                 \(choices.map { " with its choices \($0.map(\.title))" } ?? "", privacy: .public)
                 """)
             let app = installedApp(notification.bundleIdentifier)
-            onNotification(SidebarNotification(
+            listed.append(SidebarNotification(
                 source: app?.name ?? SystemNotificationInterceptor.systemSource,
                 title: notification.title,
                 subtitle: notification.subtitle,
@@ -267,6 +270,9 @@ public final class NotificationDatabaseMonitor {
                 receivedAt: notification.deliveredAt
             ))
         }
+        if !listed.isEmpty { onNotifications(listed) }
+        // After the cards are listed: offering choices sweeps, which closes a known notification without a card.
+        reported.forEach(reportChoices)
         advance()
         scheduleDelivery()
     }

@@ -1,6 +1,20 @@
 import AppKit
 import os
 
+/// Performs a notification's click action; `WorkspaceActionPerformer` is the real implementation.
+@MainActor
+public protocol NotificationActionPerforming {
+    /// Performs `action` for a notification from the app with `bundleIdentifier` (the notification's own),
+    /// which `activateApp` brings forward; the app's name in the action serves only without one.
+    /// - Returns: Why a link or command could not be started, in words for the user; nil once it was.
+    @discardableResult
+    func perform(_ action: SidebarNotification.ClickAction, bundleIdentifier: String?) -> String?
+    /// Runs a pushed choice's `command` with the user's login shell in `workingDirectory`, with `environment`
+    /// added to the sidebar's own.
+    /// - Returns: Why it could not be started, in words for the user; nil once it was.
+    func run(_ command: String, in workingDirectory: String, environment: [String: String]) -> String?
+}
+
 /// Performs click actions with LaunchServices and the user's login shell.
 @MainActor
 public struct WorkspaceActionPerformer: NotificationActionPerforming {
