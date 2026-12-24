@@ -59,15 +59,46 @@ enum Fixtures {
         )
     }
 
+    static let message = native(
+        source: "Messages", app: "com.apple.MobileSMS", title: "Robin", body: "Are we still on for the demo at three?",
+        choices: [NativeChoice(title: "Reply", textInput: .init(placeholder: "Message", sendTitle: "Send")), NativeChoice(title: "Mark as Read")],
+        minutesAgo: 2
+    )
+    static let podcast = native(
+        source: "Podcasts", app: "com.apple.podcasts", title: "New episode",
+        body: "Field Notes: how small teams keep a changelog people read.", minutesAgo: 4
+    )
+
+    /// One card of each kind that `everyday` leaves out, in the order the list shows them.
+    static let unusual = [
+        checklist.stacking(checklist).stacking(checklist),
+        SidebarNotification(
+            source: "aerospace-sidebar", title: "checkout-service",
+            body: "Fixed the **flaky retry test**: the clock now comes in through `RetryPolicy`. Details in [the pull request](https://example.com/pull/318).",
+            markdown: true, icon: icon("claude"), receivedAt: minutesAgo(3)
+        ),
+        podcast,
+        native(
+            source: "Mail", app: "com.apple.mail", title: "Your parcel is on its way", body: "Track the delivery or change the address.",
+            choices: [NativeChoice(title: "Archive"), NativeChoice(title: "Delete", isDestructive: true)], minutesAgo: 6
+        ),
+        SidebarNotification(
+            source: "aerospace-sidebar", title: "Backup finished", body: "42 GB copied. See https://example.com/logs/42 for the full report.",
+            invalidIcon: "backup_drive", receivedAt: minutesAgo(9)
+        ),
+        updates,
+    ]
+
     /// A notification macOS posted, which its card can open and act on.
     static func native(
-        source: String, app: String, title: String, body: String, choices: [NativeChoice] = [], severity: NotificationSeverity = .normal
+        source: String, app: String, title: String, body: String, choices: [NativeChoice] = [], severity: NotificationSeverity = .normal,
+        minutesAgo minutes: Double = 2
     ) -> SidebarNotification {
         let identifier = "6F1C2A4E-1B6E-4A8E-9C1F-2E7B9D0A0100"
         return SidebarNotification(
             source: source, title: title, body: body, severity: severity, bundleIdentifier: app, action: .activateApp(name: source),
             nativeChoices: choices.isEmpty ? nil : .init(identifier: identifier, choices: choices),
-            nativeIdentifiers: [identifier], receivedAt: minutesAgo(2)
+            nativeIdentifiers: [identifier], receivedAt: minutesAgo(minutes)
         )
     }
 

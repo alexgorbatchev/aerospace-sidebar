@@ -276,7 +276,7 @@ coverage:
 glossary *codes:
     node glossary/refresh.mjs {{ codes }}
 
-# Check that the glossary's entries, captures, source paths and media agree, without rendering anything
+# Check that the glossary's entries, captures, screens and media agree and that no code changed since its picture, without rendering anything
 glossary-check:
     node glossary/refresh.mjs --offline
 

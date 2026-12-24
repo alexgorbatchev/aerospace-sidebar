@@ -38,7 +38,7 @@ struct SceneDefinition {
         }
     }
 
-    static let all = sidebar + cards + motions + settingsWindow
+    static let all = sidebar + motions + settingsWindow
 }
 
 @MainActor
@@ -60,44 +60,41 @@ private func edgeStrip(height: CGFloat = 288) -> CGRect { CGRect(x: 140, y: 288 
 
 extension SceneDefinition {
     private static let desktopStrip = CGRect(x: 500, y: 24, width: 300, height: 456)
+    /// Tall enough for one card of every kind that the everyday ones leave out.
+    private static let tallDesktop = CGSize(width: 800, height: 730)
 
+    /// Whole sidebars beside tiled windows. The entries point out their parts, so each scene holds as many as fit.
     private static let sidebar: [SceneDefinition] = [
-        .still("strip", size: desktop, tiles: true) { stage in
-            _ = try SidebarRig(on: stage, strip: desktopStrip, cards: Fixtures.everyday)
+        .still("sidebar", size: desktop, tiles: true) { stage in
+            let rig = try SidebarRig(on: stage, strip: desktopStrip, cards: Fixtures.everyday)
+            try await revealed()
+            // In the margin, where the scroll indicator shows for it.
+            rig.hover(CGPoint(x: 794, y: 200))
+        },
+        .still("other-cards", size: tallDesktop, tiles: true) { stage in
+            let strip = CGRect(x: 500, y: 24, width: 300, height: tallDesktop.height - 24)
+            _ = try SidebarRig(on: stage, strip: strip, cards: Fixtures.unusual) { $0.notificationsAreOff = { $0 == "com.apple.podcasts" } }
+        },
+        .still("in-use", size: desktop, tiles: true) { stage in
+            let rig = try SidebarRig(on: stage, strip: desktopStrip, cards: [Fixtures.message, Fixtures.podcast, Fixtures.review]) {
+                $0.aeroSpaceProblem = "The config did not load."
+                $0.notificationsAreOff = { $0 == "com.apple.podcasts" }
+            }
+            try await revealed()
+            stage.click(CGPoint(x: 588, y: 208), in: rig.panel)
+            try await pause(0.6)
+            try rig.type("Yes, see you there")
+            rig.hover(CGPoint(x: 542, y: 327))
+            // The pointer has to rest on the badge before its tooltip shows.
+            try await pause(0.8)
         },
         .still("background", size: desktop, tiles: true) { stage in
             var settings = SidebarSettings()
             settings.background = .init(color: .init(red: 12, green: 14, blue: 24), opacity: 0.85)
             _ = try SidebarRig(on: stage, strip: desktopStrip, cards: Array(Fixtures.everyday.prefix(2)), settings: settings)
         },
-        .still("note") { stage in
-            _ = try SidebarRig(on: stage, strip: CGRect(x: 140, y: 16, width: 340, height: 700), cards: [Fixtures.tests, Fixtures.review]) {
-                $0.interception = .needsAccessibility
-            }
-        },
         .still("empty") { stage in
             _ = try SidebarRig(on: stage, strip: edgeStrip(), cards: [])
-        },
-        .still("fade") { stage in
-            let rig = try SidebarRig(on: stage, strip: edgeStrip(), cards: Fixtures.many)
-            try await revealed()
-            try await rig.scroll(to: 470)
-        },
-        .still("scroll-indicator") { stage in
-            let rig = try SidebarRig(on: stage, strip: edgeStrip(), cards: Fixtures.many)
-            try await revealed()
-            try await rig.scroll(to: 300)
-            rig.hover(CGPoint(x: 474, y: 120))
-        },
-        .still("corner-buttons") { stage in
-            _ = try SidebarRig(on: stage, strip: edgeStrip(height: 500), cards: Fixtures.many)
-        },
-        .still("tooltip") { stage in
-            let rig = try switchedOff(on: stage, strip: cardStrip(top: 40))
-            try await revealed()
-            rig.hover(CGPoint(x: 108, y: 97))
-            // The pointer has to rest on it.
-            try await pause(0.8)
         },
         .still("blackout", size: desktop, tiles: true) { stage in
             var settings = SidebarSettings()
@@ -107,71 +104,6 @@ extension SceneDefinition {
             try await revealed()
             rig.interrupt()
         },
-    ]
-
-    private static func switchedOff(on stage: Stage, strip: CGRect) throws -> SidebarRig {
-        let card = Fixtures.native(
-            source: "Podcasts", app: "com.apple.podcasts", title: "New episode",
-            body: "Field Notes: how small teams keep a changelog people read."
-        )
-        return try SidebarRig(on: stage, strip: strip, cards: [card, Fixtures.review]) { $0.notificationsAreOff = { $0 == "com.apple.podcasts" } }
-    }
-}
-
-// MARK: Cards
-
-extension SceneDefinition {
-    private static func card(
-        _ name: String, _ cards: [SidebarNotification], top: CGFloat,
-        act: (@MainActor (Stage, SidebarRig) async throws -> Void)? = nil
-    ) -> SceneDefinition {
-        still(name) { stage in
-            let rig = try SidebarRig(on: stage, strip: cardStrip(top: top), cards: cards)
-            guard let act else { return }
-            try await revealed()
-            try await act(stage, rig)
-        }
-    }
-
-    private static let message = Fixtures.native(
-        source: "Messages", app: "com.apple.MobileSMS", title: "Robin", body: "Are we still on for the demo at three?",
-        choices: [NativeChoice(title: "Reply", textInput: .init(placeholder: "Message", sendTitle: "Send")), NativeChoice(title: "Mark as Read")]
-    )
-
-    private static let stacked = Fixtures.checklist.stacking(Fixtures.checklist).stacking(Fixtures.checklist)
-
-    private static let cards: [SceneDefinition] = [
-        card("card", [Fixtures.tests], top: 90),
-        card("icons", [Fixtures.tests, Fixtures.native(source: "Notes", app: "com.apple.Notes", title: "Shared note edited", body: "Robin changed “Offsite agenda”.")], top: 60),
-        card("low", [Fixtures.review, Fixtures.updates], top: 50),
-        card("high", [Fixtures.checklist, Fixtures.tests], top: 50),
-        card("critical", [Fixtures.deployFailed], top: 60),
-        card("stack", [stacked], top: 90),
-        card("choices", [Fixtures.staging], top: 90),
-        card("destructive", [Fixtures.native(
-            source: "Mail", app: "com.apple.mail", title: "Your parcel is on its way", body: "Track the delivery or change the address.",
-            choices: [NativeChoice(title: "Archive"), NativeChoice(title: "Delete", isDestructive: true)]
-        )], top: 90),
-        card("reply", [message], top: 80) { stage, rig in
-            stage.click(CGPoint(x: 160, y: 158), in: rig.panel)
-            try await pause(0.6)
-            try rig.type("Yes, see you there")
-        },
-        card("dismiss", [Fixtures.review], top: 90) { _, rig in rig.hover(CGPoint(x: 250, y: 140)) },
-        card("link", [SidebarNotification(
-            source: "aerospace-sidebar", title: "Preview ready", body: "The branch is deployed at https://example.com/preview/318 for a day.",
-            icon: Fixtures.icon("docker"), receivedAt: Fixtures.minutesAgo(2)
-        )], top: 90),
-        card("markdown", [SidebarNotification(
-            source: "aerospace-sidebar", title: "checkout-service",
-            body: "Fixed the **flaky retry test**: the clock now comes in through `RetryPolicy`. Details in [the pull request](https://example.com/pull/318).",
-            markdown: true, icon: Fixtures.icon("claude"), receivedAt: Fixtures.minutesAgo(2)
-        )], top: 90),
-        card("card-note", [SidebarNotification(
-            source: "aerospace-sidebar", title: "Backup finished", body: "42 GB copied in 11 minutes.",
-            invalidIcon: "backup_drive", receivedAt: Fixtures.minutesAgo(2)
-        )], top: 90),
-        .still("switched-off") { stage in _ = try switchedOff(on: stage, strip: cardStrip(top: 80)) },
     ]
 }
 
@@ -261,7 +193,6 @@ extension SceneDefinition {
             guard let list = rig.window.tabs.tabView.descendant(NSTableView.self) else { throw SceneError("no list of rules") }
             list.selectRowIndexes([1], byExtendingSelection: false)
         },
-        settings("settings-history", .history),
         settings("settings-problem", .history) { rig in
             rig.window.editor.draft.history.retentionHours = 9000
             rig.window.editor.save()

@@ -1,0 +1,160 @@
+{
+  "C01": {
+    "Sources/SidebarKit/NotificationCard.swift#private var face: some View {": "ae83074c4858"
+  },
+  "C02": {
+    "Sources/SidebarKit/NotificationCard.swift#private var header: some View {": "675067cdd431"
+  },
+  "C03": {
+    "Sources/SidebarKit/LeadingIconLayout.swift": "9c74c90c3e19",
+    "Sources/SidebarKit/AppIconFont.swift#static func image(for icon": "5aaee3345af8",
+    "Sources/SidebarKit/IconShadow.swift": "b310fab94163"
+  },
+  "C04": {
+    "Sources/SidebarKit/NotificationCard.swift#private var face: some View {": "ae83074c4858"
+  },
+  "C05": {
+    "Sources/SidebarKit/NotificationCard.swift#private var accent: Color? {": "890dce42f9b5",
+    "Sources/SidebarKit/NotificationCard.swift#var cardFill: AnyShapeStyle {": "1d9d6551cc8a"
+  },
+  "C06": {
+    "Sources/SidebarKit/NotificationCard.swift#private var accent: Color? {": "890dce42f9b5",
+    "Sources/SidebarKit/NotificationCard.swift#var cardFill: AnyShapeStyle {": "1d9d6551cc8a"
+  },
+  "C07": {
+    "Sources/SidebarKit/NotificationCard.swift#private var stackLayers: Int {": "75c1ec74b7b3",
+    "Sources/SidebarKit/NotificationCard.swift#struct CardSilhouette: Shape {": "847038ddd3a9"
+  },
+  "C08": {
+    "Sources/SidebarKit/CardChoices.swift#struct WrappingLayout: Layout {": "bdd2cb7869f4",
+    "Sources/SidebarKit/ChoiceButton.swift#struct ChoiceButton: View {": "92559ac84371"
+  },
+  "C09": {
+    "Sources/SidebarKit/ChoiceButton.swift#static let destructiveFill": "fe012a431470"
+  },
+  "C10": {
+    "Sources/SidebarKit/CardChoices.swift#if let replying = draft.choice": "e4d6bb317cc4"
+  },
+  "C11": {
+    "Sources/SidebarKit/NotificationCard.swift#static func dismissOffset(": "ead6fea0bed2",
+    "Sources/SidebarKit/ExpandingIconButton.swift#struct ExpandingIconButtonBody: View {": "93dc02e6db9e"
+  },
+  "C12": {
+    "Sources/SidebarKit/NotificationLinks.swift": "2ebd79b0a254"
+  },
+  "C13": {
+    "Sources/SidebarKit/NotificationMarkdown.swift": "0418b2d68223"
+  },
+  "C14": {
+    "Sources/SidebarKit/NotificationCard.swift#var notes: [String] {": "74c56249abca"
+  },
+  "C15": {
+    "Sources/SidebarKit/SwitchedOffBadge.swift": "f64a9982921b"
+  },
+  "M01": {
+    "Sources/SidebarKit/SidebarView.swift#struct RevealEffect: ViewModifier {": "72ad2acb2942",
+    "Sources/SidebarKit/SidebarView.swift#struct SidebarReveal: Equatable {": "554166275391"
+  },
+  "M02": {
+    "Sources/SidebarKit/SidebarView.swift#static let motion: Animation": "deb840e71d06",
+    "Sources/SidebarKit/SidebarView.swift#private var cardTransition: AnyTransition {": "13635a9effe4"
+  },
+  "M03": {
+    "Sources/SidebarKit/SidebarView.swift#static let motion: Animation": "deb840e71d06",
+    "Sources/SidebarKit/SidebarView.swift#private var cardTransition: AnyTransition {": "13635a9effe4"
+  },
+  "M04": {
+    "Sources/SidebarKit/SidebarView.swift#struct ViewIdentity: Hashable {": "c94ed24356f6",
+    "Sources/SidebarKit/SidebarView.swift#private var cardTransition: AnyTransition {": "13635a9effe4"
+  },
+  "M05": {
+    "Sources/SidebarKit/PressableButtonStyle.swift": "ec87a0202096"
+  },
+  "M06": {
+    "Sources/SidebarKit/NotificationCard.swift#nonisolated static let hoverScale": "70c8a114eb35",
+    "Sources/SidebarKit/NotificationCard.swift#private var scale: CGFloat {": "88d9c9bc2684"
+  },
+  "M07": {
+    "Sources/SidebarKit/ExpandingIconButton.swift": "8ae626834b16"
+  },
+  "M08": {
+    "Sources/SidebarKit/SidebarView.swift#.phaseAnimator(": "7c92840f96f6"
+  },
+  "S01": {
+    "Sources/SidebarKit/SidebarPanelController.swift#private static func makePanel(": "0170a8acd063",
+    "Sources/SidebarKit/SidebarLayout.swift": "4a9b7458b681"
+  },
+  "S02": {
+    "Sources/SidebarKit/SidebarBackground.swift": "5cc8493d80fb"
+  },
+  "S03": {
+    "Sources/SidebarKit/SidebarView.swift#struct StatusNote<": "cb12e2afcbcc"
+  },
+  "S04": {
+    "Sources/SidebarKit/SidebarView.swift#if model.notifications.isEmpty {": "603bb912f60a"
+  },
+  "S05": {
+    "Sources/SidebarKit/SidebarView.swift#struct EdgeFadeMask: View {": "be01eb8778b9"
+  },
+  "S06": {
+    "Sources/SidebarKit/ScrollIndicator.swift#struct ScrollIndicator: View {": "50b252bb68c1"
+  },
+  "S07": {
+    "Sources/SidebarKit/SidebarView.swift#private var controls: some View {": "3dca3328dbee",
+    "Sources/SidebarKit/ExpandingIconButton.swift#struct ExpandingIconButtonBody: View {": "93dc02e6db9e"
+  },
+  "S08": {
+    "Sources/SidebarKit/SidebarTooltip.swift": "e9bcdaebd2f0"
+  },
+  "S09": {
+    "Sources/SidebarKit/AnnoyancePanel.swift#struct AnnoyanceContent: View {": "554b755cf2ed",
+    "Sources/SidebarKit/AnnoyancePanel.swift#struct BlackoutHint: View {": "371b65760801"
+  },
+  "W01": {
+    "Sources/SidebarKit/Settings/SettingsWindowController.swift": "5733d8e58533"
+  },
+  "W02": {
+    "Sources/SidebarKit/Settings/SettingsSidebar.swift": "6db4ee94ee64"
+  },
+  "W03": {
+    "Sources/SidebarKit/Settings/SettingsGrid.swift#struct SettingsRow<": "f00e61745149",
+    "Sources/SidebarKit/Settings/SettingsGrid.swift#struct SettingsHint: View {": "f89f6e27e485"
+  },
+  "W04": {
+    "Sources/SidebarKit/Settings/SetupPanes.swift#struct RemovableStep<": "720b38700b1d",
+    "Sources/SidebarKit/Settings/SettingsGrid.swift#struct SetupStep: View {": "b6825b40db67"
+  },
+  "W05": {
+    "Sources/SidebarKit/Settings/SettingsGrid.swift#struct SettingsButtonBar: View {": "9b9258ee57ff"
+  },
+  "W06": {
+    "Sources/SidebarKit/Settings/SettingsPanes.swift#struct SettingsFileRow: View {": "b4016cc998a9"
+  },
+  "W07": {
+    "Sources/SidebarKit/Settings/SettingsPanes.swift#struct NumberField<": "28360005be00"
+  },
+  "W08": {
+    "Sources/SidebarKit/Settings/ColorWell.swift": "a464708dbfda",
+    "Sources/SidebarKit/Settings/SettingsPanes.swift#SettingsRow(label: \"Background\"": "13fbf12c3dbd",
+    "Sources/SidebarKit/Settings/SettingsPanes.swift#SettingsRow(label: \"Opacity\"": "3510fb320543"
+  },
+  "W09": {
+    "Sources/SidebarKit/Settings/RulesPane.swift#private var ruleList: some View {": "c16b5e9e507a",
+    "Sources/SidebarKit/Settings/RulesPane.swift#private var listButtons: some View {": "2a9da9742931",
+    "Sources/SidebarKit/Settings/RulesPane.swift#static func summary(": "57cc0d764874"
+  },
+  "W10": {
+    "Sources/SidebarKit/Settings/RulesPane.swift#private var ruleEditor: some View {": "6a93a7a35125"
+  },
+  "W11": {
+    "Sources/SidebarKit/Settings/RulesPane.swift#var matches: String {": "8d53b78db014",
+    "Sources/SidebarKit/Settings/RulesPane.swift#private var matchesText: Text {": "0848716ec9cb"
+  },
+  "W12": {
+    "Sources/SidebarKit/Settings/SettingsPanes.swift#struct SwitchedOffAppsRows: View {": "0383e8536175"
+  },
+  "shared": {
+    "Sources/SidebarKit/Typography.swift": "87f776a21ae9",
+    "Tools/Glossary/Stage.swift#struct Backdrop: View {": "fc328f71670a"
+  }
+}
