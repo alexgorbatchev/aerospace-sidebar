@@ -81,42 +81,47 @@ struct PressSequence: Equatable {
     }
 }
 
-/// Scales the button down while pressed and back up on release, running its action as the release
-/// starts. The press always plays in full first; with Reduce Motion the button does not scale. An
-/// Option-click runs `alternateAction` instead, when there is one.
+/// Presses the button in and back out on release, running its action as the release starts. The press
+/// always plays in full first; with Reduce Motion it is not animated. The view that owns `isPressedIn`
+/// draws the press, by scaling to `pressedScale` everything that moves with the button, such as its shadow.
+/// An Option-click runs `alternateAction` instead, when there is one.
 struct PressableButtonStyle: PrimitiveButtonStyle {
+    /// How much smaller a pressed button is drawn.
+    static let pressedScale: CGFloat = 0.97
+
+    @Binding var isPressedIn: Bool
     var alternateAction: (() -> Void)?
     /// The modifier keys held down right now; tests pass their own.
     var modifierFlags: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
 
     func makeBody(configuration: Configuration) -> some View {
-        PressableButton(configuration: configuration, alternateAction: alternateAction, modifierFlags: modifierFlags)
+        PressableButton(configuration: configuration, isPressedIn: $isPressedIn, alternateAction: alternateAction, modifierFlags: modifierFlags)
     }
 }
 
 struct PressableButton: View {
     let configuration: PrimitiveButtonStyleConfiguration
+    @Binding var isPressedIn: Bool
     let alternateAction: (() -> Void)?
     let modifierFlags: () -> NSEvent.ModifierFlags
 
-    static let pressedScale: CGFloat = 0.97
     static let pressIn = Animation.easeOut(duration: 0.1)
     static let release = Animation.easeOut(duration: 0.15)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sequence = PressSequence()
-    @State private var isPressedIn = false
     @State private var size = CGSize.zero
 
     var body: some View {
         configuration.label
-            .scaleEffect(isPressedIn && !reduceMotion ? Self.pressedScale : 1)
             .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in perform(sequence.press()) }
                     .onEnded { perform(sequence.release(release(at: $0.location))) }
             )
+            // A button that goes while it is pressed never reports the release.
+            .onDisappear { isPressedIn = false }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default) { configuration.trigger() }
     }

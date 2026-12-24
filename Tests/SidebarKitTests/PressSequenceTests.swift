@@ -77,10 +77,23 @@ struct PressSequenceTests {
 struct PressableButtonTests {
     let window = TestPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless], backing: .buffered, defer: false)
 
+    /// A button that draws its press the way a card does.
+    struct Pressable: View {
+        let modifierFlags: NSEvent.ModifierFlags
+        let alternateAction: (() -> Void)?
+        let action: () -> Void
+        @State private var isPressedIn = false
+
+        var body: some View {
+            Button(action: action) { Color.gray.frame(width: 200, height: 100) }
+                .buttonStyle(PressableButtonStyle(isPressedIn: $isPressedIn, alternateAction: alternateAction, modifierFlags: { modifierFlags }))
+                .scaleEffect(isPressedIn ? PressableButtonStyle.pressedScale : 1)
+        }
+    }
+
     /// - Parameter modifierFlags: The modifier keys the button sees held down.
     func host(modifierFlags: NSEvent.ModifierFlags = [], alternateAction: (() -> Void)? = nil, action: @escaping () -> Void) {
-        let button = Button(action: action) { Color.gray.frame(width: 200, height: 100) }
-            .buttonStyle(PressableButtonStyle(alternateAction: alternateAction, modifierFlags: { modifierFlags }))
+        let button = Pressable(modifierFlags: modifierFlags, alternateAction: alternateAction, action: action)
         window.contentView = NSHostingView(rootView: button)
         window.orderFrontRegardless()
         window.contentView?.layoutSubtreeIfNeeded()
@@ -89,12 +102,15 @@ struct PressableButtonTests {
 
     /// Mouse down at `down` and up at `up` in window coordinates, with nothing in between.
     func click(down: NSPoint, up: NSPoint) throws {
-        for (type, location) in [(NSEvent.EventType.leftMouseDown, down), (.leftMouseUp, up)] {
-            window.sendEvent(try #require(NSEvent.mouseEvent(
-                with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            )))
-        }
+        try send(.leftMouseDown, at: down)
+        try send(.leftMouseUp, at: up)
+    }
+
+    func send(_ type: NSEvent.EventType, at location: NSPoint) throws {
+        window.sendEvent(try #require(NSEvent.mouseEvent(
+            with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        )))
     }
 
     /// Lets the press animation run, returning once `done` holds or after a second.
@@ -145,5 +161,40 @@ struct PressableButtonTests {
         try await Task.sleep(for: .milliseconds(400))
 
         #expect(triggers == 0)
+    }
+
+    /// A pressed card shrinks together with its shadow. The shadow is cut out where the card is, so a card that shrank
+    /// alone would show a bare ring between its edge and the shadow.
+    @Test func pressedCardKeepsItsShadowAtItsEdge() async throws {
+        let card = NotificationCard(
+            notification: SidebarNotification(source: "cli", title: "Build done"), choices: [], isAnswering: false,
+            clickDescription: "", isHovered: false, hover: { _ in }, activate: {}, choose: { _ in }, reply: { _, _ in },
+            openLink: { _ in }, dismiss: {}
+        )
+        let margin: CGFloat = 20
+        let host = NSHostingView(rootView: card.frame(width: 340).padding(margin))
+        window.setContentSize(host.fittingSize)
+        window.contentView = host
+        window.orderFrontRegardless()
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        /// How opaque the picture is `inset` points in from where the card's left edge is at rest.
+        func opacity(_ inset: CGFloat) throws -> CGFloat {
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+            return try #require(bitmap.colorAt(x: Int((margin + inset) * scale), y: bitmap.pixelsHigh / 2)).alphaComponent
+        }
+        let center = NSPoint(x: host.bounds.midX, y: host.bounds.midY)
+        let resting = try opacity(-1)
+
+        // The pressed card's edge is 5.1 points in.
+        try send(.leftMouseDown, at: center)
+        try await Task.sleep(for: .milliseconds(400))
+        let ring = try opacity(4)
+        try send(.leftMouseUp, at: NSPoint(x: -100, y: -100))
+
+        #expect(resting > 0.1)
+        #expect(abs(ring - resting) < 0.05)
     }
 }

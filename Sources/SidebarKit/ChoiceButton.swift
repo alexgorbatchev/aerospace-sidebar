@@ -26,6 +26,9 @@ struct ChoiceButton: View {
                 Button(role: .destructive, action: action) { label }
                     .buttonStyle(.borderedProminent)
                     .tint(Self.destructiveFill)
+                    // macOS 26 draws a prominent button without its tint while the window is inactive, as the
+                    // sidebar's panel nearly always is.
+                    .environment(\.appearsActive, true)
             } else {
                 Button(action: action) { label }
             }

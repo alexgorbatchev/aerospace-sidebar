@@ -138,12 +138,13 @@ struct CardChoicesTests {
     }
 
     /// A destructive choice is a red capsule with a white title, legible at WCAG AA's 4.5:1 in light and dark
-    /// appearances alike; other choices stay unfilled.
+    /// appearances alike; other choices stay unfilled. The buttons are drawn as in an inactive window, which the
+    /// sidebar's nearly always is: macOS leaves the fill out of a prominent button there.
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
     func fillsDestructiveChoicesRedWithWhiteTitles(appearance: NSAppearance.Name) throws {
         /// The rendered button's opaque pixels as sRGB colors.
         func pixels(_ button: some View) throws -> [NSColor] {
-            let host = NSHostingView(rootView: button)
+            let host = NSHostingView(rootView: button.environment(\.appearsActive, false))
             host.appearance = NSAppearance(named: appearance)
             host.frame = CGRect(origin: .zero, size: host.fittingSize)
             host.layoutSubtreeIfNeeded()

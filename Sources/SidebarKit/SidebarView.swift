@@ -464,6 +464,8 @@ struct NotificationCard: View {
     @Environment(\.requestKeyboard) private var requestKeyboard
     /// The dismiss button overhangs the card, so the pointer can rest on it outside the card's hover area.
     @State private var isDismissHovered = false
+    /// The mouse is down on the card.
+    @State private var isPressedIn = false
     /// The card's size with its stack layers, before the hover scale.
     @State private var size = CGSize.zero
     /// What is typed for a choice that asks for text.
@@ -489,7 +491,9 @@ struct NotificationCard: View {
             ShadowCaster(shape: CardSilhouette(stackLayers: stackLayers), opacity: Self.shadowOpacity, radius: Self.shadowRadius, y: Self.shadowOffset)
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
-        .scaleEffect(scale)
+        // The press scales the shadow and the stack layers with the card: the shadow is cut out where the
+        // card is, so around a card that shrank alone it would leave a bare ring.
+        .scaleEffect(isPressedIn && !reduceMotion ? scale * PressableButtonStyle.pressedScale : scale)
         // Outside the scale, which would put its edges between pixels; `dismissOffset` follows the corner.
         .overlay(alignment: .topTrailing) {
             ExpandingIconButton(
@@ -544,7 +548,7 @@ struct NotificationCard: View {
                 face.accessibilityElement(children: .ignore)
             }
             // Option-click dismisses the card without acting, like its dismiss button.
-            .buttonStyle(PressableButtonStyle(alternateAction: dismiss))
+            .buttonStyle(PressableButtonStyle(isPressedIn: $isPressedIn, alternateAction: dismiss))
             // No tooltip: VoiceOver reads what a click does, commands included, as the card's hint.
             .accessibilityHint(helpText)
             .accessibilityLabel(accessibilitySummary)
