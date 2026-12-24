@@ -391,6 +391,30 @@ struct SidebarPanelControllerTests {
         #expect(contentView.frame.size == controller.panel.frame.size)
     }
 
+    /// A frame of `size` at the bottom of `visibleFrame` where only ordinary windows take clicks now, nearest the
+    /// middle: an open macOS dialog, also one behind the test's panel, takes the clicks where it is. The middle when
+    /// no place is clear.
+    private static func frameClearOfDialogs(_ size: CGSize, in visibleFrame: CGRect) -> CGRect {
+        let middle = CGRect(origin: CGPoint(x: visibleFrame.midX, y: visibleFrame.minY), size: size)
+        var isOrdinary: [Int: Bool] = [:]
+        func isClear(_ point: CGPoint) -> Bool {
+            let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+            if let known = isOrdinary[number] { return known }
+            let window = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(number)) as? [[String: Any]])?.first
+            let clear = (window?[kCGWindowLayer as String] as? Int ?? 0) <= 0
+            isOrdinary[number] = clear
+            return clear
+        }
+        return stride(from: visibleFrame.minX, through: visibleFrame.maxX - size.width, by: 20)
+            .sorted { abs($0 - middle.minX) < abs($1 - middle.minX) }
+            .map { CGRect(origin: CGPoint(x: $0, y: middle.minY), size: size) }
+            .first { frame in
+                stride(from: frame.minX, through: frame.maxX, by: 25).allSatisfy { x in
+                    stride(from: frame.minY, through: frame.maxY, by: 25).allSatisfy { isClear(CGPoint(x: x, y: $0)) }
+                }
+            } ?? middle
+    }
+
     /// Where the panel receives clicks is also where the pointer is on the sidebar, and arriving notifications
     /// leave the list alone (`SidebarPanel.hasPointer`); a window above the strip takes both.
     @Test(.showsWindowsOnScreen)
@@ -403,7 +427,7 @@ struct SidebarPanelControllerTests {
         let panel = try #require(controller.panel as? SidebarPanel)
         panel.identifier = .windowServerProbe
         let screen = try #require(NSScreen.screens.first)
-        panel.setFrame(CGRect(x: screen.visibleFrame.midX, y: screen.visibleFrame.minY, width: 300, height: 600), display: true)
+        panel.setFrame(Self.frameClearOfDialogs(CGSize(width: 300, height: 600), in: screen.visibleFrame), display: true)
         panel.level = .popUpMenu
         panel.orderFrontRegardless()
         defer { panel.close() }
