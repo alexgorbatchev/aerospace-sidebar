@@ -172,7 +172,10 @@ struct PressableButtonTests {
             openLink: { _ in }, dismiss: {}
         )
         let margin: CGFloat = 20
-        let host = NSHostingView(rootView: card.frame(width: 340).padding(margin))
+        let host = NSHostingView(
+            // Cards do not shrink with Reduce Motion, which the machine running the tests may have on.
+            rootView: card.frame(width: 340).padding(margin).environment(\._accessibilityReduceMotion, false)
+        )
         window.setContentSize(host.fittingSize)
         window.contentView = host
         window.orderFrontRegardless()
@@ -189,9 +192,15 @@ struct PressableButtonTests {
         let resting = try opacity(-1)
 
         // The pressed card's edge is 5.1 points in.
+        let unpressed = try opacity(4)
         try send(.leftMouseDown, at: center)
-        try await Task.sleep(for: .milliseconds(400))
-        let ring = try opacity(4)
+        var ring = unpressed, previous: CGFloat?
+        // Until the press has begun and come to rest, however slow the machine is.
+        for _ in 0..<100 where ring == unpressed || ring != previous {
+            try await Task.sleep(for: .milliseconds(50))
+            previous = ring
+            ring = try opacity(4)
+        }
         try send(.leftMouseUp, at: NSPoint(x: -100, y: -100))
 
         #expect(resting > 0.1)
