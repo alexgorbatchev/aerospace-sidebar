@@ -11,9 +11,9 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2"),
         .package(url: "https://github.com/dduan/TOMLDecoder", from: "0.4.5"),
-        .package(url: "https://github.com/mattt/swift-toml", from: "2.0.0"),
+        .package(url: "https://github.com/mattt/swift-toml", from: "2.3.1"),
         .package(url: "https://github.com/nalexn/ViewInspector", from: "0.10.5"),
-        .package(url: "https://github.com/jaywcjlove/PermissionFlow", from: "2.11.4"),
+        .package(url: "https://github.com/jaywcjlove/PermissionFlow", from: "3.1.0"),
         .package(url: "https://github.com/Clipy/Magnet", from: "3.5.0"),
     ],
     targets: [
