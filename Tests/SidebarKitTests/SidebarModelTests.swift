@@ -671,12 +671,12 @@ struct SidebarModelTests {
     /// after it notified keeps its cards.
     @Test func applyingTheSameSettingKeepsCardsOfAppsSwitchedOffSince() {
         let model = SidebarModel(performer: RecordingPerformer(), store: InMemoryStore())
-        var isOff = false
-        model.notificationsAreOff = { _ in isOff }
+        let isOff = Mutable(false)
+        model.notificationsAreOff = { _ in isOff.value }
         model.apply(listsSwitchedOffApps: false)
         model.add(SidebarNotification(source: "Vivaldi", title: "Card", severity: .low, bundleIdentifier: "com.vivaldi.Vivaldi", nativeIdentifiers: ["a"]))
 
-        isOff = true
+        isOff.value = true
         model.apply(listsSwitchedOffApps: false)
         #expect(model.notifications.map(\.title) == ["Card"])
 

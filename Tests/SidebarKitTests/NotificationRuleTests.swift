@@ -209,7 +209,7 @@ struct RulesPaneTests {
         ]
         let heights = ([nil] + editor.draft.rules.indices.map(Optional.some)).map { selection in
             var height: CGFloat = 0
-            let host = NSHostingView(rootView: pane(selection: selection).environment(\.reportPaneSize) { height = $0.height })
+            let host = NSHostingView(rootView: pane(selection: selection).environment(\.reportPaneSize, EnvironmentFunction { height = $0.height }))
             host.frame = NSRect(x: 0, y: 0, width: 560, height: 800)
             host.layoutSubtreeIfNeeded()
             return height
@@ -269,7 +269,7 @@ struct RulesPaneTests {
         store.update { $0.rules = [Rule(source: "a"), Rule(source: "b"), Rule(source: "c")] }
         let sut = pane(selection: 1)
         let button = try sut.inspect().find(viewWithAccessibilityLabel: label).button()
-        #expect(try !button.isDisabled())
+        #expect(!button.isDisabled())
 
         let remaining = [Rule(source: "a")]
         try store.file.save(SidebarSettings(rules: remaining))

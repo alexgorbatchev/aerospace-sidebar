@@ -512,8 +512,8 @@ final class HostedSidebar {
             backing: .buffered, defer: false
         )
         let content = SidebarPanelContent(
-            model: model, settings: settings, openSettings: { _ in }, setUp: { _, _ in }, requestKeyboard: {},
-            pointerIsOn: { pointerIsOn.value }
+            model: model, settings: settings, openSettings: { _ in }, setUp: { _, _ in }, requestKeyboard: EnvironmentFunction {},
+            pointerIsOn: EnvironmentFunction { pointerIsOn.value }
         )
         panel.contentView = NSHostingView(rootView: ObservedSidebar(
             model: model, renderedArrivals: renderedArrivals, scrollPhase: scrollPhase, content: content

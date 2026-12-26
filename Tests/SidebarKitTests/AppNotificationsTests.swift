@@ -465,7 +465,7 @@ struct SwitchedOffAppsRowsTests {
     }
 
     func rows(_ model: AppNotificationsModel) -> some View {
-        Grid { SwitchedOffAppsRows(model: model) }.environment(\.appIcon, { _ in nil })
+        Grid { SwitchedOffAppsRows(model: model) }.environment(\.appIcon, EnvironmentFunction { _ in nil })
     }
 
     /// A helper's row adds its own name, which the Allow button's VoiceOver label uses too.

@@ -97,7 +97,7 @@ struct SettingsPaneTests {
             #expect(try waiting.find(button: "Open Full Disk Access").isDisabled())
             let removes = waiting.findAll(ViewType.Button.self, where: { try $0.labelView().text().string() == "Remove" })
             #expect(removes.count == 2)
-            for remove in removes { #expect(try remove.isDisabled()) }
+            for remove in removes { #expect(remove.isDisabled()) }
             #expect(try !waiting.find(button: "Add to Login Items").isDisabled())
             #expect(permissions.authorized.isEmpty)
         }

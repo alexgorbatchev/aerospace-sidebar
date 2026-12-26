@@ -81,7 +81,7 @@ struct CardChoicesTests {
         let recorder = Recorder()
         let draft = ReplyDraft()
         var keyboardRequests = 0
-        let sut = choices([Self.reply], draft: draft, recorder: recorder).environment(\.requestKeyboard) { keyboardRequests += 1 }
+        let sut = choices([Self.reply], draft: draft, recorder: recorder).environment(\.requestKeyboard, EnvironmentFunction { keyboardRequests += 1 })
 
         try sut.inspect().find(button: "Reply").tap()
         #expect(keyboardRequests == 1)

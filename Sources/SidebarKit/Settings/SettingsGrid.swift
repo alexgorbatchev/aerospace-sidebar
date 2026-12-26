@@ -78,8 +78,10 @@ struct SettingsPage<Content: View>: View {
 
 extension EnvironmentValues {
     /// Receives the size a Settings pane needs to show all of its content.
-    @Entry var reportPaneSize: @MainActor (CGSize) -> Void = { _ in }
+    @Entry var reportPaneSize = ignoresPaneSize
 }
+
+private let ignoresPaneSize = EnvironmentFunction { (_: CGSize) in }
 
 /// `Label:` | control | optional accessory. Cells line up on their first text baseline, unless
 /// `alignment` says otherwise for a control without text of its own, such as an AppKit view.

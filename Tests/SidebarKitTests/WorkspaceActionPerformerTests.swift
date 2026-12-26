@@ -36,7 +36,10 @@ struct WorkspaceActionPerformerTests {
         let directory = try TemporaryDirectory()
         let marker = directory.url.appendingPathComponent("Deploy")
 
-        WorkspaceActionPerformer().run(#"touch "$AEROSPACE_SIDEBAR_CHOICE""#, in: directory.url.path, environment: ["AEROSPACE_SIDEBAR_CHOICE": "Deploy"])
+        let problem = WorkspaceActionPerformer().run(
+            #"touch "$AEROSPACE_SIDEBAR_CHOICE""#, in: directory.url.path, environment: ["AEROSPACE_SIDEBAR_CHOICE": "Deploy"]
+        )
+        #expect(problem == nil)
 
         for _ in 0..<100 where !FileManager.default.fileExists(atPath: marker.path) {
             try await Task.sleep(for: .milliseconds(50))
@@ -77,11 +80,11 @@ struct WorkspaceActionPerformerTests {
     @Test func reportsLinksThatDoNotOpen() {
         let url = URL(string: "https://a.example/page")!
         var opened: [URL] = []
-        var opens = true
-        let sut = WorkspaceActionPerformer(applicationURL: { _ in nil }, openURL: { opened.append($0); return opens })
+        let opens = Mutable(true)
+        let sut = WorkspaceActionPerformer(applicationURL: { _ in nil }, openURL: { opened.append($0); return opens.value })
 
         #expect(sut.perform(.open(url), bundleIdentifier: nil) == nil)
-        opens = false
+        opens.value = false
         #expect(sut.perform(.open(url), bundleIdentifier: nil) == "Cannot open https://a.example/page.")
         #expect(opened == [url, url])
     }
@@ -90,7 +93,8 @@ struct WorkspaceActionPerformerTests {
         let directory = try TemporaryDirectory()
         let marker = directory.url.appendingPathComponent("performed.txt")
 
-        WorkspaceActionPerformer().perform(.run(command: "touch performed.txt", workingDirectory: directory.url.path), bundleIdentifier: nil)
+        let problem = WorkspaceActionPerformer().perform(.run(command: "touch performed.txt", workingDirectory: directory.url.path), bundleIdentifier: nil)
+        #expect(problem == nil)
 
         for _ in 0..<100 where !FileManager.default.fileExists(atPath: marker.path) {
             try await Task.sleep(for: .milliseconds(50))
@@ -102,8 +106,8 @@ struct WorkspaceActionPerformerTests {
         #expect(WorkspaceActionPerformer().perform(.run(command: "exit 3", workingDirectory: "/"), bundleIdentifier: nil) == nil)
         let problem = WorkspaceActionPerformer().perform(.run(command: "true", workingDirectory: "/nonexistent-directory"), bundleIdentifier: nil)
         #expect(problem?.hasPrefix("Cannot run the command in /nonexistent-directory: ") == true)
-        WorkspaceActionPerformer().perform(.activateApp(name: "No Such App \(UUID())"), bundleIdentifier: nil)
-        WorkspaceActionPerformer().perform(.activateApp(name: "No Such App"), bundleIdentifier: "com.example.no-such-app-\(UUID())")
+        #expect(WorkspaceActionPerformer().perform(.activateApp(name: "No Such App \(UUID())"), bundleIdentifier: nil) == nil)
+        #expect(WorkspaceActionPerformer().perform(.activateApp(name: "No Such App"), bundleIdentifier: "com.example.no-such-app-\(UUID())") == nil)
     }
 
     /// The app a card switches to is the one that posted its notification, found by bundle identifier, which

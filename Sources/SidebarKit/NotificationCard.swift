@@ -227,7 +227,7 @@ struct NotificationCard: View {
 
     /// The icon of the app that posted the notification, unless the notification names an icon.
     private var appImage: NSImage? {
-        notification.icon == nil ? notification.bundleIdentifier.flatMap(appIcon) : nil
+        notification.icon == nil ? notification.bundleIdentifier.flatMap { appIcon($0) } : nil
     }
 
     private var hasIcon: Bool { notification.icon != nil || appImage != nil }

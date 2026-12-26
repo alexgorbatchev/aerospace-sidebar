@@ -26,7 +26,8 @@ let package = Package(
                 .product(name: "TOML", package: "swift-toml"),
                 .product(name: "PermissionFlow", package: "PermissionFlow"),
                 .product(name: "Magnet", package: "Magnet"),
-            ]
+            ],
+            exclude: ["Settings/AGENTS.md"]
         ),
         .executableTarget(
             name: "AerospaceSidebar",
@@ -37,7 +38,8 @@ let package = Package(
             dependencies: [
                 "SidebarProtocol",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
-            ]
+            ],
+            exclude: ["AGENTS.md"]
         ),
         .executableTarget(
             name: "AerospaceSidebarCLI",

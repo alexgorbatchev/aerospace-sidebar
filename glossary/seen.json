@@ -81,7 +81,7 @@
     "Sources/SidebarKit/SidebarView.swift#.phaseAnimator(": "7c92840f96f6"
   },
   "S01": {
-    "Sources/SidebarKit/SidebarPanelController.swift#private static func makePanel(": "0170a8acd063",
+    "Sources/SidebarKit/SidebarPanelController.swift#private static func makePanel(": "f7562941019d",
     "Sources/SidebarKit/SidebarLayout.swift": "4a9b7458b681"
   },
   "S02": {
@@ -111,7 +111,7 @@
     "Sources/SidebarKit/AnnoyancePanel.swift#struct BlackoutHint: View {": "371b65760801"
   },
   "W01": {
-    "Sources/SidebarKit/Settings/SettingsWindowController.swift": "5733d8e58533"
+    "Sources/SidebarKit/Settings/SettingsWindowController.swift": "8d3ac84e0a28"
   },
   "W02": {
     "Sources/SidebarKit/Settings/SettingsSidebar.swift": "6db4ee94ee64"

@@ -218,5 +218,7 @@ struct ComposingReplyKey: PreferenceKey {
 extension EnvironmentValues {
     /// Whether the pointer is on the sidebar panel: over it, gaps between cards included, or dragging from a press
     /// on it (`SidebarPanel.hasPointer`).
-    @Entry var pointerIsOnSidebar: @MainActor () -> Bool = { false }
+    @Entry var pointerIsOnSidebar = pointerIsElsewhere
 }
+
+private let pointerIsElsewhere = EnvironmentFunction { false }

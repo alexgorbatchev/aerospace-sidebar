@@ -61,7 +61,7 @@ final class AnnoyancePanel {
         panel.hasShadow = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.contentView = SidebarHostingView(rootView: AnnoyanceContent(model: model, settings: settings, escape: escape)
-            .environment(\.requestKeyboard, { [weak panel] in panel?.takeKeyboard() }))
+            .environment(\.requestKeyboard, EnvironmentFunction { [weak panel] in panel?.takeKeyboard() }))
         model.annoyanceChanged = { [weak self] in self?.refresh() }
         settings.observeBackground { [weak self] in self?.showBackdrop($0) }
         showBackdrop(settings.background)

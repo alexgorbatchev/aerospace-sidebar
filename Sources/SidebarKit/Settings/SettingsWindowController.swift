@@ -268,10 +268,11 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// A pane in the configured font that reports the size it needs. Hosting controllers report no sizes of
     /// their own: they update `preferredContentSize` without telling a parent that is not a window.
     private func pane(_ group: SettingsGroup, _ view: some View) -> NSViewController {
-        let controller = NSHostingController(rootView: SettingsPaneHost(pane: view, store: store) { [weak self] size in
+        let reportSize = EnvironmentFunction { [weak self] (size: CGSize) in
             self?.paneSizes[group] = size
             self?.scheduleWindowSize()
-        })
+        }
+        let controller = NSHostingController(rootView: SettingsPaneHost(pane: view, store: store, reportSize: reportSize))
         // Every pane fills the window; constraints from its own size would fight the window's.
         controller.sizingOptions = []
         // At no size, its scroll view lays the grid out without its margins, and the pane reports too little height.
@@ -302,7 +303,7 @@ final class BelowTitleBarController: NSViewController {
 struct SettingsPaneHost<Pane: View>: View {
     let pane: Pane
     let store: SettingsStore
-    let reportSize: @MainActor (CGSize) -> Void
+    let reportSize: EnvironmentFunction<CGSize, Void>
 
     var body: some View {
         pane

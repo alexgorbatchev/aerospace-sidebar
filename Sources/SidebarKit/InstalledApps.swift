@@ -108,5 +108,9 @@ public final class InstalledApps {
 
 extension EnvironmentValues {
     /// The icon of the installed app with a bundle identifier, for cards of notifications from apps.
-    @Entry var appIcon: @MainActor (String) -> NSImage? = { InstalledApps.shared.icon(bundleIdentifier: $0) }
+    @Entry var appIcon = installedAppIcon
+}
+
+private let installedAppIcon = EnvironmentFunction { (identifier: String) in
+    InstalledApps.shared.icon(bundleIdentifier: identifier)
 }

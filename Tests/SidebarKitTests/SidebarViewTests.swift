@@ -183,7 +183,7 @@ struct SidebarViewTests {
         model.add(SidebarNotification(source: "Slack", title: "Ping", bundleIdentifier: "com.tinyspeck.slackmacgap"))
 
         let sut = try view()
-            .environment(\.appIcon) { $0 == "com.tinyspeck.slackmacgap" ? appIcon : nil }
+            .environment(\.appIcon, EnvironmentFunction { $0 == "com.tinyspeck.slackmacgap" ? appIcon : nil })
             .inspect()
         let image = try sut.find(ViewType.Image.self) { try $0.actualImage().nsImage() === appIcon }
 
@@ -200,7 +200,7 @@ struct SidebarViewTests {
         model.add(SidebarNotification(source: "Gone", title: "Removed", bundleIdentifier: "com.example.removed"))
 
         let sut = try view()
-            .environment(\.appIcon) { $0 == "com.google.Chrome" ? appIcon : nil }
+            .environment(\.appIcon, EnvironmentFunction { $0 == "com.google.Chrome" ? appIcon : nil })
             .inspect()
 
         #expect(throws: Never.self) { try sut.find(viewWithAccessibilityLabel: "Google Chrome") }
@@ -601,7 +601,7 @@ struct SidebarViewTests {
         ))
 
         func sidebar() throws -> InspectableView<ViewType.ClassifiedView> {
-            try view().environment(\.appIcon) { _ in appIcon }.inspect()
+            try view().environment(\.appIcon, EnvironmentFunction { _ in appIcon }).inspect()
         }
         let badges = try sidebar().findAll(SwitchedOffBadge.self)
         #expect(badges.count == 1)

@@ -165,8 +165,8 @@ public final class SidebarPanelController: NSObject {
 
         let content = SidebarHostingView(rootView: SidebarPanelContent(
             model: model, settings: settings, openSettings: openSettings, setUp: setUp,
-            requestKeyboard: { [weak panel] in panel?.takeKeyboard() },
-            pointerIsOn: { [weak panel] in panel?.hasPointer ?? false }
+            requestKeyboard: EnvironmentFunction { [weak panel] in panel?.takeKeyboard() },
+            pointerIsOn: EnvironmentFunction { [weak panel] in panel?.hasPointer ?? false }
         ))
         panel.contentView = content
         return panel
@@ -188,9 +188,9 @@ struct SidebarPanelContent: View {
     let openSettings: (SettingsGroup) -> Void
     let setUp: (PermissionFlowPane, CGRect?) -> Void
     /// Makes the panel the key window, so that typing reaches a field the user opened (`requestKeyboard`).
-    let requestKeyboard: @MainActor () -> Void
+    let requestKeyboard: EnvironmentFunction<Void, Void>
     /// Whether the pointer is on the panel (`pointerIsOnSidebar`).
-    let pointerIsOn: @MainActor () -> Bool
+    let pointerIsOn: EnvironmentFunction<Void, Bool>
 
     var body: some View {
         SidebarView(
@@ -281,5 +281,7 @@ class SidebarPanel: NSPanel {
 extension EnvironmentValues {
     /// Makes the sidebar panel the key window when the user opens a field to type into
     /// (`SidebarPanel.takeKeyboard()`).
-    @Entry var requestKeyboard: @MainActor () -> Void = {}
+    @Entry var requestKeyboard = leavesKeyboard
 }
+
+private let leavesKeyboard = EnvironmentFunction {}
